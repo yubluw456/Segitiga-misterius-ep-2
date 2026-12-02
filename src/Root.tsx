@@ -4,6 +4,7 @@ import { SegitigaMisterius, FPS, TOTAL_FRAMES } from './Video';
 import { Episode3, TOTAL_FRAMES_EP3 } from './Video3';
 import { Prolog, TOTAL_FRAMES_PROLOG } from './Prolog';
 import { CastPreview } from './Cast';
+import { CastPreview2 } from './Cast2';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -28,6 +29,14 @@ export const RemotionRoot: React.FC = () => {
         id="SegitigaMisteriusProlog"
         component={Prolog}
         durationInFrames={TOTAL_FRAMES_PROLOG}
+        fps={30}
+        width={1280}
+        height={720}
+      />
+      <Composition
+        id="CastPreview2"
+        component={CastPreview2}
+        durationInFrames={1}
         fps={30}
         width={1280}
         height={720}
