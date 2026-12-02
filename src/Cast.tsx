@@ -5,7 +5,7 @@ import type { Name } from './Characters';
 
 // Foto semua karakter (untuk cek tampilan sebelum bikin episode)
 const CAST: Name[] = [
-  'Ara', 'Hirzi', 'Hessam', 'S', 'Yusuf', 'Udil', 'Rakha',
+  'Ara', 'Hirzi', 'Hessam', 'Syiefa', 'Yusuf', 'Udil', 'Rakha',
   'Naura', 'Raihan', 'Royan', 'Rasya', 'Niko', 'Febri', 'Hana',
   'Riri', 'Azka', 'Rifky', 'Hafizh', 'Syauqi', 'Aril', 'Khaliq', 'Nasita',
 ];
