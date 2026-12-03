@@ -64,6 +64,7 @@ export type Line = {
   dur?: number; // panjang slot (default 6 detik)
   big?: boolean; // bubble teriak
   thought?: boolean; // dialog dalam hati
+  label?: string; // nama tampilan di bubble (mis. '?')
   zs?: [number, number]; // zoom kamera awal/akhir
 };
 
@@ -246,14 +247,15 @@ export const CamG: React.FC<{ cam: Cam; sx?: number; sy?: number; children: Reac
 // jeda antar bubble (mode smart): pembicara sama = 2 detik, ganti pembicara = 3 detik
 export const GAP_SAME = sec(2);
 export const GAP_CHANGE = sec(3);
-export const slotLen = (lines: Line[], i: number, smart: boolean) => {
+export const slotLen = (lines: Line[], i: number, smart: boolean | 'tight') => {
   const l = lines[i];
   if (l.dur !== undefined) return l.dur;
   if (!smart) return LINE;
+  if (smart === 'tight') return SHOW; // tanpa jeda antar bubble
   const nx = lines[i + 1];
   return SHOW + (nx && nx.text && nx.who === l.who ? GAP_SAME : GAP_CHANGE);
 };
-export const lineStarts = (lines: Line[], intro: number, smart = false) => {
+export const lineStarts = (lines: Line[], intro: number, smart: boolean | 'tight' = false) => {
   let s = intro;
   return lines.map((_, i) => {
     const a = s;
@@ -261,7 +263,7 @@ export const lineStarts = (lines: Line[], intro: number, smart = false) => {
     return a;
   });
 };
-export const totalLen = (lines: Line[], intro: number, smart = false) =>
+export const totalLen = (lines: Line[], intro: number, smart: boolean | 'tight' = false) =>
   lines.reduce((a, _, i) => a + slotLen(lines, i, smart), intro);
 
 // kamera otomatis menuju pembicara
@@ -272,7 +274,7 @@ export function autoKeys(
   first: CamKey,
   zA = 1.35,
   zB = 1.6,
-  smart = false,
+  smart: boolean | 'tight' = false,
 ): CamKey[] {
   const st = lineStarts(lines, intro, smart);
   const keys: CamKey[] = [first];
@@ -297,7 +299,7 @@ export function bubbleAt(cam: Cam, n: Name, p: Place) {
 }
 
 /* ============================== DIALOG ============================== */
-export function useLine(lines: Line[], intro: number, smart = false) {
+export function useLine(lines: Line[], intro: number, smart: boolean | 'tight' = false) {
   const f = useCurrentFrame();
   const st = lineStarts(lines, intro, smart);
   let idx = -1;
@@ -327,7 +329,8 @@ export const Bubble: React.FC<{
   within: number;
   big?: boolean;
   thought?: boolean;
-}> = ({ who, text, x, bottom, within, big, thought }) => {
+  label?: string;
+}> = ({ who, text, x, bottom, within, big, thought, label }) => {
   const { fps } = useVideoConfig();
   const pop = spring({ frame: Math.max(0, within), fps, config: { damping: 12, stiffness: 140 } });
   const fadeOut = interpolate(within, [SHOW - 8, SHOW], [1, 0], {
@@ -375,7 +378,7 @@ export const Bubble: React.FC<{
           borderRadius: 14,
         }}
       >
-        {who}
+        {label ?? who}
       </div>
       {text}
       <div
@@ -531,7 +534,7 @@ export const Silhouette: React.FC<{
   seed?: number;
 }> = ({ x, y, s = 0.55, girl = false, walking = false, seed = 0 }) => {
   const f = useCurrentFrame();
-  const w = walking ? Math.sin(f * 0.28 + seed) : 0;
+  const w = walking ? Math.sin(f * 0.2 + seed) : 0;
   return (
     <g transform={`translate(${x},${y}) scale(${s})`} fill="#6b7280" opacity={0.55}>
       {[-1, 1].map((k) => (
@@ -542,7 +545,7 @@ export const Silhouette: React.FC<{
           width={16}
           height={112}
           rx={7}
-          transform={`rotate(${k * w * 14},${k * 13},-110)`}
+          transform={`translate(0,${-Math.max(0, k * w) * 6})`}
         />
       ))}
       {girl ? (
@@ -558,7 +561,7 @@ export const Silhouette: React.FC<{
           width={12}
           height={78}
           rx={6}
-          transform={`rotate(${-k * w * 18},${k * 33},-196)`}
+          transform={`translate(${k * 33},-196) scale(1,${1 - 0.16 * Math.max(0, -k * w)}) translate(${-k * 33},196)`}
         />
       ))}
       {girl ? (
@@ -599,6 +602,9 @@ export type CharProps = {
   lookUp?: number; // 0..1 menengadah melihat ke atas
   headTilt?: number; // miringkan kepala (derajat)
   triangle?: boolean; // segitiga misterius di hijab
+  running?: boolean; // berlari (lebih cepat dari walking)
+  bruise?: boolean; // wajah lebam + plester
+  holdBag?: boolean; // menenteng kantong plastik ungu
 };
 
 export const Character: React.FC<CharProps> = ({
@@ -623,6 +629,9 @@ export const Character: React.FC<CharProps> = ({
   lookUp = 0,
   headTilt = 0,
   triangle = false,
+  running = false,
+  bruise = false,
+  holdBag = false,
 }) => {
   const cf = useCurrentFrame();
   const f = frozen ? 0 : cf;
@@ -639,19 +648,27 @@ export const Character: React.FC<CharProps> = ({
   const onFloor = pose === 'floor';
   const faceR = hj ? 34 : 37;
 
-  const w = walking ? Math.sin(f * 0.35 + seed) : 0;
-  const bob = walking ? -Math.abs(w) * 9 : Math.sin(f * 0.08 + seed) * 1.5;
-  const swing = w * 25;
+  const moving = walking || running;
+  const w = moving ? Math.sin(f * (running ? 0.5 : 0.2) + seed) : 0;
+  const bob = moving ? -Math.abs(w) * (running ? 9 : 3) : Math.sin(f * 0.08 + seed) * 1.5;
   const talk = speaking ? (Math.sin(f * 0.9 + seed) + 1) / 2 : 0;
   const mouthOpen = 1.5 + talk * 8;
   const blink = (f + seed * 13) % 105 < 5;
   const sadish = expr === 'sad' || expr === 'cry' || expr === 'worry';
   const angry = expr === 'angry';
-  const gest = speaking && !walking ? Math.sin(f * 0.18 + seed) : 0;
+  const gest = speaking && !moving ? Math.sin(f * 0.18 + seed) : 0;
 
-  let angL = 5 + swing;
-  let angR = -5 + swing;
-  if (speaking && !walking) angR = -(38 + 22 * gest);
+  // ayunan tangan berlawanan: satu tangan memendek (ke depan) saat yang lain memanjang (ke belakang)
+  const sAmp = running ? 0.38 : 0.16;
+  let angL = running ? 16 : 6;
+  let angR = running ? -16 : -6;
+  let scL = moving ? 1 - sAmp * Math.max(0, w) : 1;
+  let scR = moving ? 1 - sAmp * Math.max(0, -w) : 1;
+  if (!moving) {
+    angL = 5;
+    angR = -5;
+  }
+  if (speaking && !moving) angR = -(38 + 22 * gest);
   if (armL !== undefined) angL = armL;
   if (armR !== undefined) angR = armR;
   if (crossed) {
@@ -943,8 +960,8 @@ export const Character: React.FC<CharProps> = ({
   const shortSleeve = !c.girl && !c.long && outfit?.sleeves !== 'long';
   const sleeveFill = c.sleeve ?? topFill;
   const sleeveStroke = c.sleeve || outfit ? 'rgba(0,0,0,0.2)' : '#cbd5e1';
-  const arm = (s: number, ang: number) => (
-    <g key={s} transform={`translate(${s * 29 * sw},-192) rotate(${ang})`}>
+  const arm = (s: number, ang: number, sc = 1) => (
+    <g key={s} transform={`translate(${s * 29 * sw},-192) rotate(${ang}) scale(1,${sc})`}>
       {shortSleeve ? (
         <>
           <rect x={-(aw - 2) / 2} y={20} width={aw - 2} height={52} rx={(aw - 2) / 2} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
@@ -964,6 +981,14 @@ export const Character: React.FC<CharProps> = ({
         <rect x={-aw / 2 - 1} y={62} width={aw + 2} height={6} rx={3} fill={c.bracelet} stroke="#c9ad6e" strokeWidth={1} />
       )}
       <circle cx={0} cy={76} r={8 + (aw - 12) / 4} fill={c.skin} />
+      {holdBag && s === 1 && (
+        <g transform={`translate(0,80) rotate(${-ang})`}>
+          <path d="M-8,0 Q0,-8 8,0" stroke="#7e22ce" strokeWidth={3} fill="none" />
+          <rect x={-9} y={22} width={8} height={22} rx={3} fill="#bae6fd" opacity={0.85} />
+          <rect x={3} y={26} width={8} height={20} rx={3} fill="#bbf7d0" opacity={0.85} />
+          <path d="M-6,2 L6,2 L22,18 Q28,52 16,70 L-16,70 Q-28,52 -22,18 Z" fill="#a855f7" stroke="#7e22ce" strokeWidth={2} opacity={0.92} />
+        </g>
+      )}
     </g>
   );
 
@@ -998,11 +1023,11 @@ export const Character: React.FC<CharProps> = ({
       {!onFloor &&
         [-1, 1].map((s) => {
           const hx = s * 14;
-          const lift = walking ? Math.max(0, s * w) * 16 : 0;
+          const lift = moving ? Math.max(0, s * w) * (running ? 14 : 7) : 0;
           return (
             <g
               key={s}
-              transform={`translate(0,${-lift}) rotate(${walking ? s * w * 10 : 0}, ${hx}, -110)`}
+              transform={`translate(0,${-lift}) rotate(${moving ? s * w * (running ? 12 : 5) : 0}, ${hx}, -110)`}
             >
               <rect
                 x={hx - 8}
@@ -1116,8 +1141,8 @@ export const Character: React.FC<CharProps> = ({
           </g>
         )}
 
-        {arm(-1, angL)}
-        {arm(1, angR)}
+        {arm(-1, angL, scL)}
+        {arm(1, angR, scR)}
 
         {/* kepala */}
         <g transform={`rotate(${tilt}, 0, -210) translate(0,${dip})`}>
@@ -1160,6 +1185,15 @@ export const Character: React.FC<CharProps> = ({
             )}
             <path d="M-2,-240 Q0,-237 2,-240" stroke="#c9946b" strokeWidth={2} fill="none" />
             {mouth()}
+            {bruise && (
+              <g>
+                <ellipse cx={-17} cy={-246} rx={13} ry={10} fill="#6d28d9" opacity={0.55} />
+                <ellipse cx={23} cy={-232} rx={10} ry={8} fill="#7c3aed" opacity={0.5} />
+                <ellipse cx={4} cy={-222} rx={7} ry={4} fill="#4c1d95" opacity={0.45} />
+                <rect x={-4} y={-276} width={24} height={9} rx={2} fill="#f5d0a9" stroke="#c9946b" strokeWidth={1} transform="rotate(-8 8 -272)" />
+                <path d="M-8,-232 L-4,-224" stroke="#991b1b" strokeWidth={2} strokeLinecap="round" />
+              </g>
+            )}
             {c.mask && (
               <g>
                 <path d="M-34,-241 L34,-241 Q36,-222 0,-205 Q-36,-222 -34,-241 Z" fill={c.mask} stroke="#000" strokeWidth={1.5} />
