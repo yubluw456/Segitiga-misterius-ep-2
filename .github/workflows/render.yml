@@ -14,8 +14,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npx remotion render src/index.ts SegitigaMisteriusEp4 out/episode4.mp4
+      - run: npx remotion render src/index.tsx SegitigaMisteriusEp5 out/episode5.mp4
       - uses: actions/upload-artifact@v4
         with:
-          name: video-4
-          path: out/episode4.mp4
+          name: video-5
+          path: out/episode5.mp4
