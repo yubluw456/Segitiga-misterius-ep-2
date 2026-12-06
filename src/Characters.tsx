@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig, Audio, staticFile } from 'remotion';
 
 export const FPS = 30;
 export const sec = (s: number) => Math.round(s * FPS);
@@ -56,7 +56,8 @@ export type Name =
   | 'Hasan'
   | 'AlienRobotik'
   | 'CR7'
-  | 'TRex';
+  | 'TRex'
+  | 'KaArif';
 
 export type Expr =
   | 'neutral'
@@ -130,6 +131,7 @@ type CharDef = {
   uniform?: Outfit;
   isMonster?: boolean;
   boxingGloves?: boolean;
+  hoodie?: boolean;
 };
 
 const WHITE = '#f8e1cc';
@@ -187,6 +189,7 @@ export const CHARS: Record<Name, CharDef> = {
   AlienRobotik: { skin: '#76d3b7', hair: '#38bdf8', size: 1.3, girl: false, isMonster: true },
   CR7: { skin: '#f3c9a8', hair: '#151515', size: 1.35, girl: false, noTie: true, uniform: { top: '#facc15', bottom: '#1e3a8a', sleeves: 'short', stripes: ['#facc15', '#3b82f6'] } },
   TRex: { skin: '#ef4444', hair: '#991b1b', size: 2.3, girl: false, isMonster: true },
+  KaArif: { skin: '#e6b08c', hair: '#1a1a1a', size: 1.5, girl: false, oval: true, noTie: true, hoodie: true, glasses: '#111827' },
 };
 
 export const BUBBLE_COLOR: Record<Name, string> = {
@@ -239,6 +242,7 @@ export const BUBBLE_COLOR: Record<Name, string> = {
   AlienRobotik: '#76d3b7',
   CR7: '#fef08a',
   TRex: '#f87171',
+  KaArif: '#374151',
 };
 
 export const headTop = (n: Name, p: Place) =>
@@ -413,6 +417,11 @@ export const Bubble: React.FC<{
         fontFamily: FONT,
       }}
     >
+      {/* Suara Pop Otomatis Saat Bubble Muncul */}
+      {within < 5 && (
+        <Audio src={staticFile('sfx/pop-message.mp3')} volume={0.8} />
+      )}
+
       <div
         style={{
           position: 'absolute',
@@ -635,39 +644,38 @@ export const Character: React.FC<CharProps> = ({
   const dip = expr === 'sad' || expr === 'cry' ? 3 : 0;
   const look = lookDir * 5;
   const pants = outfit?.bottom ?? (c.girl ? '#f8fafc' : '#6b7280');
-  const topFill = outfit?.top ?? '#fff';
+  const topFill = c.hoodie ? '#1f2937' : (outfit?.top ?? '#fff');
   const mk = { stroke: '#7f1d1d', strokeWidth: 3, fill: 'none', strokeLinecap: 'round' as const };
   const skirtBottom = onFloor ? -92 : sitting ? -58 : -46;
   const taper = c.taper ?? 1;
   const tw = 28 * sw;
   const bw = tw * taper;
-  const torsoD = `M${-tw},-190 Q${-tw},-202 ${-tw + 12},-202 L${tw - 12},-202 Q${tw},-202 ${tw},-190 L${bw},-118 Q${bw},-106 ${bw - 12},-106 L{bw + 12},-106 Q${-bw},-106 ${-bw},-118 Z`;
+  const torsoD = `M${-tw},-190 Q${-tw},-202 ${-tw + 12},-202 L${tw - 12},-202 Q${tw},-202 ${tw},-190 L${bw},-118 Q${bw},-106 ${bw - 12},-106 L${-bw + 12},-106 Q${-bw},-106 ${-bw},-118 Z`;
 
   const eye = (s: number) => {
     const cx = s * 15;
     const cy = -248;
 
-    // Ekspresi tambahan baru:
-    if (expr === 'pusing') { // 😵‍💫
+    if (expr === 'pusing') {
       return (
         <text key={s} x={cx - 8} y={cy + 6} fontSize={18} fontFamily={FONT}>
           💫
         </text>
       );
     }
-    if (expr === 'kagum') { // 🤩
+    if (expr === 'kagum') {
       return (
         <text key={s} x={cx - 9} y={cy + 6} fontSize={18} fontFamily={FONT}>
           ✨
         </text>
       );
     }
-    if (expr === 'datar') { // 😑
+    if (expr === 'datar') {
       return (
         <line key={s} x1={cx - 6} y1={cy} x2={cx + 6} y2={cy} stroke="#1f2937" strokeWidth={3} strokeLinecap="round" />
       );
     }
-    if (expr === 'malas') { // 🙄 (mata melirik ke atas)
+    if (expr === 'malas') {
       return (
         <g key={s}>
           <ellipse cx={cx} cy={cy - 4} rx={5} ry={6.5} fill={eyeCol} />
@@ -747,25 +755,25 @@ export const Character: React.FC<CharProps> = ({
       );
     }
     switch (expr) {
-      case 'mual': // 🤢 (mulut bergelombang / hijau sakit)
+      case 'mual':
         return <path d="M-8,-225 Q-4,-230 0,-225 Q4,-220 8,-225" stroke="#15803d" strokeWidth={3} fill="none" strokeLinecap="round" />;
-      case 'ngejek': // 😝 (melet lidah)
+      case 'ngejek':
         return (
           <g>
             <path d="M-7,-228 Q0,-224 7,-228" {...mk} />
             <path d="M-3,-225 L-3,-215 Q0,-210 3,-215 L3,-225 Z" fill="#f43f5e" />
           </g>
         );
-      case 'canggung': // 😅 (senyum miring + keringat)
+      case 'canggung':
         return (
           <g>
             <path d="M-6,-227 Q0,-222 7,-229" {...mk} />
             <ellipse cx={10} cy={-236} rx={3} ry={5} fill="#38bdf8" opacity={0.8} />
           </g>
         );
-      case 'datar': // 😑 (garis lurus tipis)
+      case 'datar':
         return <line x1={-6} y1={-227} x2={6} y2={-227} stroke="#7f1d1d" strokeWidth={2.5} strokeLinecap="round" />;
-      case 'kagum': // 🤩 (mulut mangap oval besar)
+      case 'kagum':
         return <ellipse cx={0} cy={-226} rx={7} ry={10} fill="#7f1d1d" />;
       case 'happy':
       case 'blush':
@@ -848,6 +856,7 @@ export const Character: React.FC<CharProps> = ({
       case 'Hafizh':
         return <path d="M-30,-268 Q0,-284 30,-268 Q0,-276 -30,-268 Z" fill={c.hair} opacity={0.6} />;
       case 'Daffa':
+      case 'KaArif':
         return <path d="M-37,-250 Q-40,-298 -16,-308 Q0,-320 16,-308 Q40,-298 37,-250 Z" fill={c.hair} />;
       case 'PaEko':
         return <path d="M-38,-262 Q0,-280 38,-262 Z" fill={c.hair} opacity={0.7} />;
@@ -909,7 +918,7 @@ export const Character: React.FC<CharProps> = ({
                 width={16}
                 height={sitting ? 43 : 102}
                 rx={6}
-                fill={pants}
+                fill={c.hoodie ? '#1f2937' : pants}
                 stroke={outfit ? 'rgba(0,0,0,0.25)' : c.girl ? '#cbd5e1' : '#4b5563'}
                 strokeWidth={1.5}
               />
@@ -927,6 +936,11 @@ export const Character: React.FC<CharProps> = ({
         )}
 
         <path d={torsoD} fill={topFill} stroke={outfit ? "rgba(0,0,0,0.25)" : "#cbd5e1"} strokeWidth={2} />
+
+        {/* Hoodie Ka Arif / Penutup Kepala */}
+        {c.hoodie && (
+          <path d="M-35,-202 Q-52,-250 -35,-292 Q0,-305 35,-292 Q52,-250 35,-202 Z" fill="#1f2937" stroke="#111827" strokeWidth={2} />
+        )}
 
         {outfit?.stripes && (
           <>
@@ -948,7 +962,7 @@ export const Character: React.FC<CharProps> = ({
           </g>
         )}
 
-        {!outfit && name !== 'Fathan' && name !== 'Hazky' && name !== 'TungTungTungSahur' && name !== 'Hasan' && name !== 'CR7' && (
+        {!outfit && name !== 'Fathan' && name !== 'Hazky' && name !== 'TungTungTungSahur' && name !== 'Hasan' && name !== 'CR7' && name !== 'KaArif' && (
           <>
             <path d="M-12,-202 L0,-186 L12,-202 Z" fill="#e5e7eb" />
             {!c.noTie && (
@@ -963,7 +977,7 @@ export const Character: React.FC<CharProps> = ({
         {outfit?.bottom ? null : c.girl ? (
           <path d={`M-30,-118 L30,-118 L40,${skirtBottom} L-40,${skirtBottom} Z`} fill="#6b7280" stroke="#4b5563" strokeWidth={1.5} />
         ) : (
-          <rect x={-bw} y={-114} width={2 * bw} height={10} rx={3} fill="#4b5563" />
+          <rect x={-bw} y={-114} width={2 * bw} height={10} rx={3} fill={c.hoodie ? '#111827' : '#4b5563'} />
         )}
         <rect x={-8} y={-216} width={16} height={18} fill={c.skin} />
 
@@ -1000,9 +1014,17 @@ export const Character: React.FC<CharProps> = ({
                 <ellipse cx={23} cy={-232} rx={10} ry={8} fill="#7c3aed" opacity={0.5} />
               </g>
             )}
+            {/* Kacamata Bulat Ka Arif / Karakter Berkacamata Bulat */}
+            {name === 'KaArif' && (
+              <g>
+                <circle cx={-15} cy={-248} r={11} fill="none" stroke="#111827" strokeWidth={2.5} />
+                <circle cx={15} cy={-248} r={11} fill="none" stroke="#111827" strokeWidth={2.5} />
+                <line x1={-4} y1={-248} x2={4} y2={-248} stroke="#111827" strokeWidth={2.5} />
+              </g>
+            )}
           </g>
 
-          {hairFront()}
+          {!c.hoodie && hairFront()}
           {hj && (
             <path
               d="M-37,-246 Q-38,-288 0,-288 Q38,-288 37,-246 Q32,-270 0,-270 Q-32,-270 -37,-246 Z"
