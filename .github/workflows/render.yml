@@ -1,21 +1,55 @@
-name: Render video
+name: Render Video
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+    inputs:
+      composition_id:
+        description: "Composition ID yang akan dirender"
+        required: true
+        default: "SegitigaMisteriusEp1"
+      output_name:
+        description: "Nama file hasil render (tanpa .mp4)"
+        required: true
+        default: "SegitigaMisteriusEp1"
 
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      COMP_ID: ${{ inputs.composition_id }}
+      OUT_NAME: ${{ inputs.output_name }}
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx remotion render SegitigaMisteriusEp5 out/episode5.mp4
-      - uses: actions/upload-artifact@v4
+
+      - name: Install font emoji
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-color-emoji
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Render video
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts "$COMP_ID" "out/$OUT_NAME.mp4" --codec=h264
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
         with:
-          name: video-5
-          path: out/episode5.mp4
+          name: ${{ inputs.output_name }}
+          path: out/${{ inputs.output_name }}.mp4
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
