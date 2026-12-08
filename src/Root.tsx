@@ -6,6 +6,7 @@ import {
   TOTAL_FRAMES_PROLOG,
 } from './VideoProlog-2';
 
+import { SegitigaMisterius, TOTAL_FRAMES } from './Video';
 import { Episode3, TOTAL_FRAMES_EP3 } from './Video3';
 import { Episode4, TOTAL_FRAMES_EP4 } from './Video4';
 import { Episode5, TOTAL_FRAMES_EP5 } from './Video5';
@@ -16,9 +17,18 @@ export const RemotionRoot: React.FC = () => {
   return (
     <>
       <Composition
-        id="SegitigaMisteriusEp1"
+        id="Prologdandua"
         component={PrologEpisode2}
         durationInFrames={TOTAL_FRAMES_PROLOG}
+        fps={30}
+        width={1280}
+        height={720}
+      />
+
+      <Composition
+        id="SegitigaMisteriusEp2"
+        component={SegitigaMisterius}
+        durationInFrames={TOTAL_FRAMES}
         fps={30}
         width={1280}
         height={720}
