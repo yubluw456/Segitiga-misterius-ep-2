@@ -145,6 +145,9 @@ const TAN = '#dc9f7e'; // kulit seperti Yusuf
 const HALWA_SKIN = '#edd1b0';
 const HIJAB_W = { fill: '#ffffff', stroke: '#cbd5e1' };
 
+// Suara pop di bubble. Ubah ke false kalau file public/sfx/pop-message.mp3 belum ada / render error karena audio.
+export const POP_SFX = true;
+
 // karakter berbaju bebas: tanpa kerah, dasi & lencana OSIS
 const NO_COLLAR: Name[] = ['Fathan', 'Hazky', 'TungTungTungSahur', 'Hasan', 'CR7', 'KaArif'];
 
@@ -432,9 +435,11 @@ export const Bubble: React.FC<{
       }}
     >
       {/* Suara pop otomatis saat bubble muncul. Dibungkus Sequence supaya audio mulai dari detik 0 file-nya (bukan dari frame absolut video) */}
-      <Sequence from={cf - within} durationInFrames={sec(1.5)} layout="none">
-        <Audio src={staticFile('sfx/pop-message.mp3')} volume={0.8} />
-      </Sequence>
+      {POP_SFX && (
+        <Sequence from={cf - within} durationInFrames={sec(1.5)} layout="none">
+          <Audio src={staticFile('sfx/pop-message.mp3')} volume={0.8} />
+        </Sequence>
+      )}
 
       <div
         style={{
@@ -1490,4 +1495,4 @@ export const Character: React.FC<CharProps> = ({
       )}
     </g>
   );
-};
+};p
