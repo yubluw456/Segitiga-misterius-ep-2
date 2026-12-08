@@ -3,6 +3,7 @@ import { AbsoluteFill, Sequence, interpolate, spring, useCurrentFrame, useVideoC
 import {
   Bubble,
   CamG,
+  CHARS,
   Character,
   FONT,
   Narration,
@@ -20,8 +21,9 @@ import type { Cam, CamKey, Line, Name, Place } from './Characters';
 
 /* =====================================================================
    SEGITIGA MISTERIUS - EPISODE 1 + EPISODE 2  (1280x720, 30fps)
-   Jeda bubble: pembicara sama 2 detik, ganti pembicara 3 detik (mode smart).
-   Scene tanpa transisi = langsung potong (fin/fout = 0).
+   Jeda bubble: TANPA jeda (mode tight, tiap bubble 3 detik).
+   Transisi gelap: memudar ke hitam lalu hitamnya memudar ke scene berikutnya.
+   Scene tanpa transisi = langsung potong.
    ===================================================================== */
 
 type Pl = Partial<Record<Name, Place>>;
@@ -52,6 +54,73 @@ const Say: React.FC<{ line?: Line; within: number; cam: Cam; places: Pl }> = ({ 
       {...bubbleAt(cam, line.who, p)}
     />
   );
+};
+
+
+// ---- bantuan umum: mode tanpa jeda + kamera halus ----
+const sm = (t: number) => t * t * (3 - 2 * t);
+const seg = (f: number, a: number, b: number) => sm(Math.max(0, Math.min(1, (f - a) / (b - a))));
+
+// pada mode tanpa jeda, kunci kamera akhir bubble digeser sedikit lebih awal
+// supaya kamera meluncur ke pembicara berikutnya (bukan loncat).
+const smoothKeys = (keys: CamKey[]): CamKey[] => {
+  const out = keys.map((k) => ({ ...k }));
+  for (let i = 0; i < out.length - 1; i++) {
+    const same = out[i].t === out[i + 1].t && (out[i].cx !== out[i + 1].cx || out[i].cy !== out[i + 1].cy);
+    if (same && (i === 0 || out[i - 1].t < out[i].t - 14)) out[i].t -= 14;
+  }
+  return out;
+};
+const ak = (lines: Line[], intro: number, places: Pl, first: CamKey, zA?: number, zB?: number) =>
+  smoothKeys(autoKeys(lines, intro, places, first, zA, zB, 'tight'));
+
+// siluet karakter abu-abu kehitaman (bentuk asli karakter, tanpa wajah)
+const SilDefs: React.FC = () => (
+  <defs>
+    <filter id="silGray" x="-25%" y="-15%" width="150%" height="130%" colorInterpolationFilters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.2 0 0 0 0 0.22 0 0 0 0 0.26 0 0 0 1 0" />
+      <feGaussianBlur stdDeviation="1.4" />
+    </filter>
+  </defs>
+);
+const SilChar: React.FC<{ name: Name; x: number; y: number; mul?: number; seed?: number }> = ({
+  name,
+  x,
+  y,
+  mul = 0.82,
+  seed = 0,
+}) => (
+  <g filter="url(#silGray)" opacity={0.72}>
+    <Character name={name} x={x} y={y} mul={mul} seed={seed} />
+  </g>
+);
+const ClassSilhouettes: React.FC = () => (
+  <g>
+    <SilChar name="Nayla" x={120} y={610} seed={2} />
+    <SilChar name="Raihan" x={255} y={600} seed={5} />
+    <SilChar name="Hana" x={1040} y={605} seed={7} />
+    <SilChar name="Syauqi" x={1170} y={598} seed={9} />
+  </g>
+);
+
+// kantong plastik ungu berisi botol (bentuk sama dengan holdBag milik Character)
+const PBag: React.FC<{ x: number; y: number; k: number }> = ({ x, y, k }) => (
+  <g transform={`translate(${x},${y}) scale(${k})`}>
+    <path d="M-8,0 Q0,-8 8,0" stroke="#7e22ce" strokeWidth={3} fill="none" />
+    <rect x={-9} y={22} width={8} height={22} rx={3} fill="#bae6fd" opacity={0.85} />
+    <rect x={3} y={26} width={8} height={20} rx={3} fill="#bbf7d0" opacity={0.85} />
+    <path d="M-6,2 L6,2 L22,18 Q28,52 16,70 L-16,70 Q-28,52 -22,18 Z" fill="#a855f7" stroke="#7e22ce" strokeWidth={2} opacity={0.92} />
+  </g>
+);
+
+// posisi telapak tangan karakter berdiri (s=-1 tangan kiri layar, s=1 tangan kanan layar)
+const handPos = (name: Name, x: number, y: number, s: 1 | -1, ang: number) => {
+  const c = CHARS[name];
+  const r = (ang * Math.PI) / 180;
+  return {
+    x: x + c.size * (s * 29 * (c.sw ?? 1) - 78 * Math.sin(r)),
+    y: y + c.size * (-192 + 78 * Math.cos(r)),
+  };
 };
 
 /* =============================== DIALOG =============================== */
@@ -386,7 +455,40 @@ const MeteorScene: React.FC = () => {
 };
 
 /* =============================== KELAS =============================== */
-const ClassBG: React.FC<{ board?: string[] }> = ({ board = ['Matematika Lanjut'] }) => (
+const WallClock: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <g transform="translate(962,152)">
+      <circle r={46} fill="#fff" stroke="#8b5e3c" strokeWidth={7} />
+      {Array.from({ length: 12 }).map((_, i) => (
+        <line key={i} x1={0} y1={-37} x2={0} y2={i % 3 === 0 ? -30 : -33} stroke="#475569" strokeWidth={i % 3 === 0 ? 3 : 2} transform={`rotate(${i * 30})`} />
+      ))}
+      <line x1={0} y1={0} x2={0} y2={-21} stroke="#1f2937" strokeWidth={5} strokeLinecap="round" transform="rotate(275)" />
+      <line x1={0} y1={0} x2={0} y2={-32} stroke="#1f2937" strokeWidth={3.5} strokeLinecap="round" transform="rotate(60)" />
+      <line x1={0} y1={6} x2={0} y2={-34} stroke="#ef4444" strokeWidth={1.8} strokeLinecap="round" transform={`rotate(${(f * 0.2) % 360})`} />
+      <circle r={4} fill="#1f2937" />
+    </g>
+  );
+};
+
+const WallCalendar: React.FC = () => (
+  <g transform="translate(358,98)">
+    <rect x={-42} y={0} width={84} height={116} rx={5} fill="#fff" stroke="#94a3b8" strokeWidth={3} />
+    <rect x={-42} y={0} width={84} height={28} rx={5} fill="#ef4444" />
+    <circle cx={-22} cy={2} r={4} fill="#475569" />
+    <circle cx={22} cy={2} r={4} fill="#475569" />
+    <text x={0} y={21} textAnchor="middle" fontSize={15} fontWeight={800} fill="#fff" fontFamily={FONT}>
+      DES
+    </text>
+    {Array.from({ length: 20 }).map((_, i) => {
+      const cx = -30 + (i % 5) * 15;
+      const cy = 42 + Math.floor(i / 5) * 17;
+      return <rect key={i} x={cx - 5} y={cy - 5} width={10} height={10} rx={2} fill={i === 12 ? '#ef4444' : '#cbd5e1'} />;
+    })}
+  </g>
+);
+
+const ClassBG: React.FC<{ board?: string[]; noBoard?: boolean }> = ({ board = ['Matematika Lanjut'], noBoard = false }) => (
   <g>
     <rect width={1280} height={720} fill="#fdf2dc" />
     <rect y={470} width={1280} height={250} fill="#d9b48a" />
@@ -397,12 +499,18 @@ const ClassBG: React.FC<{ board?: string[] }> = ({ board = ['Matematika Lanjut']
     <rect x={70} y={90} width={230} height={200} rx={8} fill="#bfe3ff" stroke="#8b6b4a" strokeWidth={8} />
     <line x1={185} y1={90} x2={185} y2={290} stroke="#8b6b4a" strokeWidth={6} />
     <line x1={70} y1={190} x2={300} y2={190} stroke="#8b6b4a" strokeWidth={6} />
+    {!noBoard && (
+      <>
     <rect x={420} y={70} width={470} height={230} fill="#fff" stroke="#94a3b8" strokeWidth={10} />
     {board.map((t, i) => (
       <text key={i} x={655} y={125 + i * 55} textAnchor="middle" fontSize={i === 0 ? 34 : 28} fontWeight={i === 0 ? 800 : 400} fill={i === 0 ? '#1d4ed8' : '#334155'} fontFamily={FONT}>
         {t}
       </text>
     ))}
+      </>
+    )}
+    <WallCalendar />
+    <WallClock />
     {/* pintu + papan nama kelas */}
     <rect x={1040} y={130} width={140} height={340} rx={6} fill="#b9835a" stroke="#8b5e3c" strokeWidth={6} />
     <circle cx={1160} cy={310} r={7} fill="#fde68a" />
@@ -460,35 +568,59 @@ const TrioScene: React.FC<{
   fin?: number;
   fout?: number;
 }> = ({ lines, intro, araWalk, banner, fin, fout }) => {
-  const { f, within, line, speaker, ex, idx } = useLine(lines, intro, true);
-  const auto = autoKeys(lines, intro, TRIO, { t: 0, cx: 640, cy: 400, z: 1 }, 1.35, 1.6, true).filter((k) => k.t > 105);
-  const cam = camAt(f, [{ t: 0, cx: 1200, cy: 400, z: 1.12 }, { t: 55, cx: 950, cy: 400, z: 1.12 }, { t: 105, cx: 640, cy: 400, z: 1.12 }, ...auto]);
-  const araStart = 35;
-  const ax = interpolate(f, [araStart, araStart + 115], [1350, -300], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const { f, within, line, speaker, ex, idx } = useLine(lines, intro, 'tight');
+  const starts = lineStarts(lines, intro, 'tight');
+  const auto = ak(lines, intro, TRIO, { t: 0, cx: 640, cy: 400, z: 1 }, 1.35, 1.6).filter((k) => k.t > 105);
+
+  // Ara masuk lewat pintu SEBELUM Hirzi bilang "ei si pink datang cok" (baris ke-5),
+  // lalu berjalan pelan di belakang mereka bertiga sampai keluar layar kiri.
+  const araStart = starts[3] + 15;
+  const araEnd = totalLen(lines, intro, 'tight') - 20;
+  const ax = interpolate(f, [araStart, araEnd], [1110, -230], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const doorOpen = araWalk
+    ? interpolate(f, [araStart - 24, araStart - 4, araStart + 36, araStart + 56], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+    : 0;
+
+  let keys: CamKey[] = [{ t: 0, cx: 640, cy: 400, z: 1.12 }, { t: 105, cx: 640, cy: 400, z: 1.12 }, ...auto];
+  if (araWalk) {
+    // saat Ara masuk, kamera melebar supaya pintu & Ara terlihat
+    keys = keys.filter((k) => !(k.t >= starts[3] && k.t < starts[4]));
+    keys.push({ t: starts[3], cx: 724, cy: 405, z: 1.15 }, { t: starts[4] - 14, cx: 724, cy: 405, z: 1.15 });
+    keys.sort((a, b) => a.t - b.t);
+  }
+  const cam = camAt(f, keys);
+
   const buzz = banner && f < 120 ? Math.sin(f * 3) * 3 : 0;
   const screen = banner ? '#22c55e' : '#e5e7eb';
   const fire = !banner && idx >= 1 && idx < 3;
+  const leaf = 140 * (1 - doorOpen * 0.82);
   return (
     <Scn fin={fin} fout={fout}>
       <Stage>
         <CamG cam={cam}>
           <ClassBG board={['Matematika Lanjut']} />
+          {/* pintu terbuka (Ara masuk) */}
+          {araWalk && doorOpen > 0.01 && (
+            <g>
+              <rect x={1040} y={130} width={140} height={340} fill="#9fb6c7" />
+              <polygon
+                points={`1040,130 ${1040 + leaf},${130 - 14 * doorOpen} ${1040 + leaf},${470 + 14 * doorOpen} 1040,470`}
+                fill="#b9835a"
+                stroke="#8b5e3c"
+                strokeWidth={6}
+              />
+            </g>
+          )}
+          {/* Ara digambar PALING BELAKANG (sebelum meja & murid) dan berjalan pelan */}
+          {araWalk && f >= araStart - 5 && f < araEnd + 25 && (
+            <Character name="Ara" x={ax} y={565} mul={0.78} walking={f < araEnd} lookDir={-1} expr="neutral" seed={1} />
+          )}
           <Character name="Hafizh" {...TRIO.Hafizh!} lookDir={0.8} expr={ex('Hafizh')} speaking={speaker === 'Hafizh'} seed={3} />
           <Character name="Hessam" {...TRIO.Hessam!} lookDir={0} headTilt={8} expr={ex('Hessam')} speaking={speaker === 'Hessam' && !line?.thought} seed={5} />
           <Character name="Hirzi" {...TRIO.Hirzi!} lookDir={-0.8} expr={ex('Hirzi')} speaking={speaker === 'Hirzi'} seed={7} />
-          {araWalk && f >= araStart - 5 && (
-            <g style={{ filter: f >= araStart + 45 && f < araStart + 115 ? 'blur(4px)' : 'none' }}>
-              <Character name="Ara" x={ax} y={570} mul={0.78} walking={f < araStart + 115} lookDir={-1} expr="neutral" seed={1} />
-            </g>
-          )}
           {/* meja Hafizh dan Hessam dibuat terpisah tetapi saling berdempetan */}
           <Table x0={330} x1={650} top={585} />
           <Table x0={650} x1={970} top={585} />
-          {/* siluet kelas di sisi kiri dan kanan */}
-          <g opacity={0.34} fill="#30343b">
-            <ellipse cx={95} cy={530} rx={48} ry={82} /><circle cx={95} cy={420} r={36} />
-            <ellipse cx={1185} cy={530} rx={48} ry={82} /><circle cx={1185} cy={420} r={36} />
-          </g>
           <g transform={`translate(${640 + buzz},583) rotate(-8)`}>
             <rect x={-26} y={-86} width={52} height={86} rx={8} fill="#111827" />
             <rect x={-21} y={-80} width={42} height={74} rx={4} fill={screen} />
@@ -520,33 +652,34 @@ const R4: Place = { x: 800, y: 585 + 55 * 1.3, pose: 'sit' };
 
 const AraScene: React.FC = () => {
   const f = useCurrentFrame();
+  // Rakha dua kali ngomong dalam hati (masing-masing 3 detik, tanpa jeda).
+  // Kamera tetap di Rakha sampai ia selesai, BARU geser ke kiri dan zoom ke segitiga di hijab Ara.
   const keys: CamKey[] = [
     { t: 0, cx: 800, cy: 420, z: 1.15 },
-    { t: 110, cx: 800, cy: 420, z: 1.15 },
-    { t: 170, cx: 430, cy: 405, z: 2.6 },
-    { t: 210, cx: 430, cy: 405, z: 2.6 },
+    { t: 215, cx: 800, cy: 420, z: 1.15 },
+    { t: 275, cx: 455, cy: 412, z: 2.2 },
   ];
   const cam = camAt(f, keys);
-  const rExpr = f < 60 ? 'neutral' : f < 110 ? 'curious' : 'shock';
-  const glint = f >= 105 ? 0.7 + 0.3 * Math.sin(f * 0.4) : 0;
+  const rExpr = f < 35 ? 'neutral' : f < 125 ? 'curious' : f < 215 ? 'worry' : 'shock';
+  const glint = f >= 235 ? 0.7 + 0.3 * Math.sin(f * 0.4) : 0;
   return (
     <Scn>
       <Stage>
         <CamG cam={cam}>
           <ClassBG board={['Matematika Lanjut']} />
-          <Character name="Ara" x={A4.x} y={A4.y} pose={f >= 180 ? 'stand' : 'sit'} lookDir={0} expr="neutral" triangle seed={1} />
+          <Character name="Ara" x={A4.x} y={A4.y} pose="sit" lookDir={0} expr="neutral" triangle seed={1} />
           <Character name="Rakha" {...R4} lookDir={f >= 30 ? -1 : 0} expr={rExpr} seed={6} />
           <Table x0={300} x1={560} top={585} />
           <Table x0={670} x1={930} top={585} />
           {glint > 0 && (
-            <text x={474} y={392} fontSize={34 * glint} textAnchor="middle">
+            <text x={482} y={392} fontSize={34 * glint} textAnchor="middle">
               ✨
             </text>
           )}
         </CamG>
       </Stage>
-      {f >= 35 && f < 105 && <Bubble who="Rakha" text="apa yang di hijab ara tuh?" x={790} bottom={255} within={f - 35} thought />}
-      {f >= 110 && f < 170 && <Bubble who="Rakha" text="mau nanya tapi ngga ah" x={790} bottom={255} within={f - 110} thought />}
+      {f >= 35 && f < 125 && <Bubble who="Rakha" text="apa yang di hijab ara tuh?" x={790} bottom={255} within={f - 35} thought />}
+      {f >= 125 && f < 215 && <Bubble who="Rakha" text="mau nanya tapi ngga ah" x={790} bottom={255} within={f - 125} thought />}
     </Scn>
   );
 };
@@ -555,7 +688,6 @@ const AraScene: React.FC = () => {
 const P6: Pl = {
   Ara: { x: 500, y: 655, pose: 'sit' },
   Hessam: { x: 735, y: 655, pose: 'sit' },
-  Hirzi: { x: 1010, y: 655, pose: 'sit' },
 };
 
 const Heart: React.FC<{ x: number; y: number; s: number }> = ({ x, y, s }) => (
@@ -566,39 +698,46 @@ const Heart: React.FC<{ x: number; y: number; s: number }> = ({ x, y, s }) => (
 );
 
 const RemakeScene: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(L6, 60, true);
-  const ts = lineStarts(L6, 60, true)[3];
-  const jealousyStart = ts + SHOW + 20;
-  const baseCam = camAt(f, autoKeys(L6, 60, P6, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5, true));
-  const cam = f < jealousyStart ? baseCam : camAt(f, [{ t: jealousyStart, cx: 640, cy: 420, z: 1 }, { t: jealousyStart + 35, cx: 1010, cy: 400, z: 1.7 }]);
-  const amt = interpolate(f, [ts, ts + 6, ts + 40], [0, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const { f, within, line, speaker, ex } = useLine(L6, 60, 'tight');
+  const ts = lineStarts(L6, 60, 'tight')[3];
+  const cam = camAt(f, ak(L6, 60, P6, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5));
+  // selama Hessam ngomong dalam hati: badannya menggelap + hati berdenyut tepat di dadanya
+  const amt = interpolate(f, [ts, ts + 10, ts + SHOW - 12, ts + SHOW], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const beat = 1 + 0.14 * Math.sin(f * 0.35);
   const pop = spring({ frame: Math.max(0, f - ts), fps: 30, config: { damping: 9 } });
+  const hx = P6.Hessam!.x;
   return (
     <Scn fin={6} fout={6}>
       <Stage>
+        <defs>
+          <filter id="bodyDark" colorInterpolationFilters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="linear" slope={1 - 0.88 * amt} />
+              <feFuncG type="linear" slope={1 - 0.88 * amt} />
+              <feFuncB type="linear" slope={1 - 0.88 * amt} />
+            </feComponentTransfer>
+          </filter>
+        </defs>
         <CamG cam={cam}>
           <ClassBG board={['Matematika Lanjut']} />
           <rect x={325} y={480} width={110} height={130} rx={10} fill="#8b5e3c" />
-          <rect x={845} y={470} width={110} height={140} rx={10} fill="#8b5e3c" />
           <Character name="Ara" {...P6.Ara!} lookDir={1} expr={ex('Ara')} speaking={speaker === 'Ara'} seed={1} />
-          <g style={{ filter: `brightness(${1 - amt})` }}>
+          <g filter={amt > 0.001 ? 'url(#bodyDark)' : undefined}>
             <Character name="Hessam" {...P6.Hessam!} lookDir={-1} expr={ex('Hessam')} speaking={speaker === 'Hessam' && !line?.thought} seed={5} />
           </g>
           <Table x0={420} x1={820} top={582} />
-          <Character name="Hirzi" {...P6.Hirzi!} lookDir={-1} expr={f >= lineStarts(L6, 60, true)[3] + 20 ? 'sad' : 'neutral'} seed={7} />
           <g transform="translate(640,582)">
             <rect x={-18} y={-78} width={36} height={78} rx={8} fill="#111" />
             <rect x={-20} y={-88} width={40} height={14} rx={5} fill="#2b2b2b" />
             <rect x={-4} y={-96} width={8} height={8} rx={3} fill="#444" />
           </g>
-          <rect x={-100} y={-100} width={1480} height={920} fill="#000" opacity={amt * 0.35} />
-          {amt > 0 && <Heart x={900} y={526} s={1.2 * pop * beat} />}
+          <rect x={-100} y={-100} width={1480} height={920} fill="#000" opacity={amt * 0.3} />
+          {amt > 0 && <Heart x={hx - 8} y={524} s={1.1 * pop * beat} />}
           {amt > 0 &&
             Array.from({ length: 5 }).map((_, i) => {
               const t = ((f * 1.2 + i * 24) % 120) / 120;
               return (
-                <text key={i} x={870 + i * 18 + Math.sin(t * 6 + i) * 12} y={470 - t * 160} fontSize={26} opacity={1 - t} textAnchor="middle">
+                <text key={i} x={hx - 40 + i * 20 + Math.sin(t * 6 + i) * 10} y={470 - t * 150} fontSize={26} opacity={(1 - t) * amt} textAnchor="middle">
                   💗
                 </text>
               );
@@ -618,11 +757,11 @@ const P7: Pl = {
 };
 
 const BenchScene: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(L7, 60, true);
-  const cam0 = camAt(f, autoKeys(L7, 60, P7, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5, true));
-  const s7 = lineStarts(L7, 60, true)[6];
+  const { f, within, line, speaker, ex } = useLine(L7, 60, 'tight');
+  const cam0 = camAt(f, ak(L7, 60, P7, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5));
+  const s7 = lineStarts(L7, 60, 'tight')[6];
   const t = f - s7;
-  const s8 = lineStarts(L7, 60, true)[7];
+  const s8 = lineStarts(L7, 60, 'tight')[7];
   const amp = f >= s8 ? 7 * Math.exp(-(f - s8) / 12) : 0;
   const cam = { ...cam0 };
   const shake = { x: Math.sin(f * 2.8) * amp, y: Math.cos(f * 3.3) * amp * 0.7 };
@@ -698,7 +837,7 @@ const BenchScene: React.FC = () => {
 };
 
 /* ---- Scene 8: kantin ---- */
-const CAN_STOP = lineStarts(L8, 60, true)[3] + 25;
+const CAN_STOP = lineStarts(L8, 60, 'tight')[3] + 25;
 const canScroll = (f: number) => {
   let s = 0;
   for (let i = 0; i < f; i++) {
@@ -746,8 +885,8 @@ const CanteenBG: React.FC<{ sc: number }> = ({ sc }) => {
 const P8: Pl = { Aril: { x: 470, y: 668 }, Khaliq: { x: 800, y: 668 } };
 
 const CanteenScene: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(L8, 60, true);
-  const cam = camAt(f, autoKeys(L8, 60, P8, { t: 0, cx: 640, cy: 400, z: 1 }, 1.25, 1.45, true));
+  const { f, within, line, speaker, ex } = useLine(L8, 60, 'tight');
+  const cam = camAt(f, ak(L8, 60, P8, { t: 0, cx: 640, cy: 400, z: 1 }, 1.25, 1.45));
   const sc = canScroll(f);
   const walking = f < CAN_STOP + 8;
   return (
@@ -837,9 +976,9 @@ const HIRZI10: Place = { x: 980, y: 585 + 55 * 1.3, pose: 'sit' };
 const P10: Pl = { Hirzi: HIRZI10 };
 
 const HirziScene: React.FC = () => {
-  const { f, within, line, speaker, idx } = useLine(L10, 30, true);
-  const cam = camAt(f, autoKeys(L10, 30, P10, { t: 0, cx: 640, cy: 400, z: 1 }, 1.5, 1.9, true));
-  const s1 = lineStarts(L10, 30, true)[1];
+  const { f, within, line, speaker, idx } = useLine(L10, 30, 'tight');
+  const cam = camAt(f, ak(L10, 30, P10, { t: 0, cx: 640, cy: 400, z: 1 }, 1.5, 1.9));
+  const s1 = lineStarts(L10, 30, 'tight')[1];
   const sinis = f >= s1 + SHOW + 30;
   const expr = sinis ? 'sinis' : idx >= 1 ? 'sad' : 'worry';
   const araTalk = Math.floor(f / 40) % 2 === 0;
@@ -869,18 +1008,16 @@ const HirziScene: React.FC = () => {
 };
 
 /* ======================= ADEGAN TAMBAHAN EPISODE 1 ======================= */
-const BlackTransition: React.FC = () => <AbsoluteFill style={{ backgroundColor: '#000' }} />;
-
 const NotifyPlaces: Pl = {
-  Hirzi: { x: 440, y: 585 + 55 * 1.2, pose: 'sit' },
-  Ara: { x: 850, y: 585 + 55 * 1.1, pose: 'sit' },
+  Hirzi: { x: 440, y: 675 },
+  Ara: { x: 850, y: 675 },
 };
 const NotifyLines: Line[] = [
   { who: 'Hirzi', text: 'Ara, kita disuruh ibunya bawa sampah botol', e: { Hirzi: 'neutral', Ara: 'curious' } },
   { who: 'Ara', text: 'owalah okedehh', e: { Ara: 'happy', Hirzi: 'neutral' } },
 ];
 const NotifyScene: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(NotifyLines, 40, true);
+  const { f, within, line, speaker, ex } = useLine(NotifyLines, 40, 'tight');
   const hx = interpolate(f, [0, 38], [-120, 440], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const cam = camAt(f, [
     { t: 0, cx: 210, cy: 390, z: 1.3 },
@@ -888,100 +1025,209 @@ const NotifyScene: React.FC = () => {
     { t: 65, cx: 640, cy: 390, z: 1.2 },
     { t: 130, cx: 640, cy: 390, z: 1.2 },
   ]);
-  return <Scn><Stage><CamG cam={cam}><ClassBG board={['XI.2']} />
-    <Character name="Hirzi" x={hx} y={675} pose="stand" walking={f < 38} lookDir={1} expr={ex('Hirzi')} speaking={speaker === 'Hirzi'} seed={7} />
-    <Character name="Ara" {...NotifyPlaces.Ara!} lookDir={-1} expr={ex('Ara')} speaking={speaker === 'Ara'} seed={1} />
-    <Table x0={300} x1={980} top={585} />
-    <g opacity={0.3} fill="#20242b"><circle cx={90} cy={420} r={34}/><ellipse cx={90} cy={540} rx={48} ry={86}/><circle cx={1190} cy={420} r={34}/><ellipse cx={1190} cy={540} rx={48} ry={86}/></g>
-  </CamG></Stage><Say line={line} within={within} cam={cam} places={NotifyPlaces}/></Scn>;
+  return (
+    <Scn>
+      <Stage>
+        <SilDefs />
+        <CamG cam={cam}>
+          <ClassBG board={['XI.2']} />
+          <ClassSilhouettes />
+          <Character name="Hirzi" x={hx} y={NotifyPlaces.Hirzi!.y} walking={f < 38} lookDir={1} expr={ex('Hirzi')} speaking={speaker === 'Hirzi'} seed={7} />
+          <Character name="Ara" {...NotifyPlaces.Ara!} lookDir={-1} expr={ex('Ara')} speaking={speaker === 'Ara'} seed={1} />
+        </CamG>
+      </Stage>
+      <Say line={line} within={within} cam={cam} places={NotifyPlaces} />
+    </Scn>
+  );
 };
+
+/* ---- Hirzi membantu Ara membawa plastik sampah botol (masih di kelas) ---- */
+const GP: Pl = { Ara: { x: 560, y: 675 }, Hirzi: { x: 740, y: 675 } };
+const A_REST = -8; // tangan kanan-layar Ara menenteng plastik
+const A_LEFT = 6; // tangan kiri-layar Ara menenteng plastik kedua
+const A_OFFER = -55; // Ara mengangkat plastik ke arah Hirzi
+const offerHand = handPos('Ara', GP.Ara!.x, GP.Ara!.y, 1, A_OFFER);
+const hirziShoulder = {
+  x: GP.Hirzi!.x - 29 * CHARS.Hirzi.size * (CHARS.Hirzi.sw ?? 1),
+  y: GP.Hirzi!.y - 192 * CHARS.Hirzi.size,
+};
+// sudut tangan kiri-layar Hirzi agar telapaknya sampai ke plastik di tangan Ara
+const H_REACH = (Math.atan2(hirziShoulder.x - offerHand.x, offerHand.y - hirziShoulder.y) * 180) / Math.PI;
 
 const GarbageScene: React.FC = () => {
   const f = useCurrentFrame();
-  const hirziTakes = f >= 105;
-  const araExpr = f < 90 ? 'neutral' : 'blush';
+  // 40-130 Hirzi: "eh, biar aku aja" | 130-215 animasi ambil pelan-pelan | 215-305 Ara membalas
+  const GRAB = 165;
+  const arm = seg(f, 130, GRAB) * (1 - seg(f, 182, 215));
+  const angHirzi = 5 + (H_REACH - 5) * arm;
+  const angAra = A_REST + (A_OFFER - A_REST) * arm;
+  const hA = handPos('Ara', GP.Ara!.x, GP.Ara!.y, 1, angAra);
+  const hH = handPos('Hirzi', GP.Hirzi!.x, GP.Hirzi!.y, -1, angHirzi);
+  const p = seg(f, GRAB - 4, GRAB + 8); // plastik pindah tangan
+  const bag2 = { x: hA.x + (hH.x - hA.x) * p, y: hA.y + (hH.y - hA.y) * p, k: CHARS.Ara.size + (CHARS.Hirzi.size - CHARS.Ara.size) * p };
+  const bag1 = handPos('Ara', GP.Ara!.x, GP.Ara!.y, -1, A_LEFT);
   const cam = camAt(f, [
-    { t: 0, cx: 640, cy: 400, z: 1 },
-    { t: 45, cx: 640, cy: 390, z: 1.08 },
-    { t: 105, cx: 650, cy: 385, z: 1.2 },
-    { t: 150, cx: 640, cy: 390, z: 1.1 },
+    { t: 0, cx: 650, cy: 415, z: 1.1 },
+    { t: 120, cx: 650, cy: 415, z: 1.1 },
+    { t: 150, cx: 650, cy: 455, z: 1.35 },
+    { t: 205, cx: 650, cy: 455, z: 1.35 },
+    { t: 235, cx: 650, cy: 420, z: 1.15 },
   ]);
-  const bgCrowd = Array.from({ length: 11 }).map((_, i) => ({ x: 55 + i * 116, y: 415 + (i % 3) * 16 }));
-  return <Scn><Stage><CamG cam={cam}>
-    <rect width={1280} height={720} fill="#e8edf2"/><rect y={485} width={1280} height={235} fill="#c9cdd2"/>
-    <rect x={0} y={0} width={1280} height={475} fill="#dce3e8"/>
-    {bgCrowd.map((p,i)=><g key={i} opacity={0.52} filter="blur(5px)" fill="#252a31"><circle cx={p.x} cy={p.y-72} r={25}/><path d={`M${p.x-34},${p.y-42} Q${p.x},${p.y-62} ${p.x+34},${p.y-42} L${p.x+46},${p.y+70} L${p.x-46},${p.y+70} Z`}/></g>)}
-    <Character name="Ara" x={500} y={675} expr={araExpr} lookDir={1} seed={1} armL={-18} armR={-18}/>
-    <Character name="Hirzi" x={840} y={675} expr={hirziTakes ? 'happy' : 'neutral'} lookDir={-1} seed={7} armL={hirziTakes ? -55 : 5} armR={hirziTakes ? -55 : -5}/>
-    {/* Dua plastik sampah botol ungu, satu di masing-masing tangan Ara */}
-    {!hirziTakes && <g transform="translate(0,0)">{[-1,1].map((v)=><g key={v} transform={`translate(${500+v*42},570)`}><path d="M-20,0 L20,0 L26,70 Q0,84 -26,70 Z" fill="#9333ea" stroke="#6b21a8" strokeWidth={4}/><path d="M-9,-8 L9,-8 L9,2 L-9,2 Z" fill="#7e22ce"/><path d="M-10,5 Q0,-8 10,5" fill="none" stroke="#ddd6fe" strokeWidth={3}/></g>)}</g>}
-    {hirziTakes && <g>{[-1,1].map((v)=><g key={v} transform={`translate(${840+v*38},570)`}><path d="M-20,0 L20,0 L26,70 Q0,84 -26,70 Z" fill="#9333ea" stroke="#6b21a8" strokeWidth={4}/></g>)}</g>}
-  </CamG></Stage>
-  {f >= 90 && f < 125 && <Bubble who="Hirzi" text="eh, biar aku aja" x={840} bottom={250} within={f-90}/>}
-  {f >= 130 && f < 190 && <Bubble who="Ara" text="awww makasii yaa hirziii" x={510} bottom={260} within={f-130}/>}
-  </Scn>;
+  return (
+    <Scn>
+      <Stage>
+        <SilDefs />
+        <CamG cam={cam}>
+          <ClassBG board={['XI.2']} />
+          <ClassSilhouettes />
+          <Character
+            name="Ara"
+            {...GP.Ara!}
+            lookDir={1}
+            expr={f >= 150 ? 'blush' : 'neutral'}
+            speaking={f >= 215 && f < 305}
+            armL={A_LEFT}
+            armR={angAra}
+            seed={1}
+          />
+          <Character
+            name="Hirzi"
+            {...GP.Hirzi!}
+            lookDir={-1}
+            expr={f >= GRAB ? 'happy' : 'neutral'}
+            speaking={f >= 40 && f < 130}
+            armL={angHirzi}
+            seed={7}
+          />
+          <PBag x={bag1.x} y={bag1.y} k={CHARS.Ara.size} />
+          <PBag x={bag2.x} y={bag2.y} k={bag2.k} />
+        </CamG>
+      </Stage>
+      {f >= 40 && f < 130 && <Bubble who="Hirzi" text="eh, biar aku aja" within={f - 40} {...bubbleAt(cam, 'Hirzi', GP.Hirzi!)} />}
+      {f >= 215 && f < 305 && <Bubble who="Ara" text="awww makasii yaa hirziii" within={f - 215} {...bubbleAt(cam, 'Ara', GP.Ara!)} />}
+    </Scn>
+  );
 };
 
-const CelebrationScene: React.FC = () => {
-  const f = useCurrentFrame();
-  const jump = f >= 65;
-  const people = ['Nayla','Lucy','Hana','Riri','Syiefa','Halwa'] as const;
-  return <Scn><Stage><rect width={1280} height={720} fill="#eee8df"/><rect y={470} width={1280} height={250} fill="#c9b9a6"/>
-    {people.map((n,i)=><g key={n} transform={`translate(${130+i*205},${jump? -Math.abs(Math.sin(f*0.7+i))*32:0})`}><Character name={n} x={0} y={675} pose={i<2?'sit':'stand'} expr="happy" seed={i}/></g>)}
-    {jump && <g>{[0,1,2,3,4,5].map(i=><text key={i} x={130+i*205} y={280-Math.abs(Math.sin(f*.7+i))*35} fontSize={46}>🎉</text>)}</g>}
-    <Character name="Azka" x={640} y={680} expr="happy" speaking={f>=120&&f<165} seed={8}/>
-  </Stage>
-  {f>=0&&f<60&&<Bubble who="Nayla" text="Ihh hirzi bisa gitu sekarang" x={390} bottom={250} within={f}/>}
-  {f>=60&&f<120&&<Bubble who="Lucy" text="semoga langgeng yah" x={590} bottom={250} within={f-60}/>}
-  {f>=120&&f<190&&<Bubble who="Azka" text="SHIP ZIRAH!!!" x={640} bottom={245} within={f-120} big/>}
-  </Scn>;
+/* ---- Dua scene di kelas, TANPA papan tulis, langsung potong (tanpa transisi) ---- */
+// Scene A: meja kiri Nayla, meja kanan Lucy
+const NL_PL: Pl = {
+  Nayla: { x: 420, y: 585 + 55 * 1.18, pose: 'sit' },
+  Lucy: { x: 860, y: 585 + 55 * 1.18, pose: 'sit' },
+};
+const LNL: Line[] = [
+  { who: 'Nayla', text: 'Ihh hirzi bisa gitu sekarang', e: { Nayla: 'happy', Lucy: 'happy' } },
+  { who: 'Lucy', text: 'semoga langgeng yah', e: { Lucy: 'happy', Nayla: 'happy' } },
+];
+const NaylaLucyScene: React.FC = () => {
+  const { f, within, line, speaker, ex } = useLine(LNL, 30, 'tight');
+  const cam = camAt(f, ak(LNL, 30, NL_PL, { t: 0, cx: 640, cy: 400, z: 1.05 }, 1.2, 1.35));
+  return (
+    <Scn>
+      <Stage>
+        <CamG cam={cam}>
+          <ClassBG noBoard />
+          <Character name="Nayla" {...NL_PL.Nayla!} lookDir={0.8} expr={ex('Nayla', 'happy')} speaking={speaker === 'Nayla'} seed={2} />
+          <Character name="Lucy" {...NL_PL.Lucy!} lookDir={-0.8} expr={ex('Lucy', 'happy')} speaking={speaker === 'Lucy'} seed={4} />
+          <Table x0={270} x1={570} top={585} />
+          <Table x0={710} x1={1010} top={585} />
+        </CamG>
+      </Stage>
+      <Say line={line} within={within} cam={cam} places={NL_PL} />
+    </Scn>
+  );
 };
 
-const JealousHessamScene: React.FC = () => {
-  const f = useCurrentFrame();
-  const cam = camAt(f,[{t:0,cx:640,cy:410,z:1},{t:35,cx:920,cy:400,z:1.7},{t:115,cx:920,cy:400,z:1.7}]);
-  return <Scn><Stage><CamG cam={cam}><ClassBG board={['XI.2']}/>
-    <Character name="Ara" x={390} y={650} pose="sit" expr="blush" seed={1}/>
-    <Character name="Hirzi" x={550} y={650} pose="sit" expr="happy" seed={7}/>
-    <Character name="Hessam" x={930} y={650} pose="sit" expr="worry" seed={5}/>
-    <Table x0={270} x1={690} top={585}/><Table x0={800} x1={1060} top={585}/>
-    <g transform="translate(940,580)"><rect x={-17} y={-78} width={34} height={78} rx={8} fill="#050505"/><rect x={-19} y={-88} width={38} height={13} rx={5} fill="#252525"/><rect x={-4} y={-96} width={8} height={8} rx={3} fill="#444"/></g>
-  </CamG></Stage>
-  {f>=0&&f<55&&<Bubble who="Hessam" text="ih kok aku cemburu sih" x={920} bottom={245} within={f} thought/>}
-  {f>=60&&f<120&&<Bubble who="Hessam" text="aku kan ga suka sama ara!" x={920} bottom={245} within={f-60} thought/>}
-  </Scn>;
+// Scene B: meja kiri Hessam, meja kanan Azka. Azka teriak, Hessam murung dan ngomong dalam hati.
+const HA_PL: Pl = {
+  Hessam: { x: 420, y: 585 + 55 * 1.3, pose: 'sit' },
+  Azka: { x: 860, y: 585 + 55 * 1.3, pose: 'sit' },
+};
+const LHA: Line[] = [
+  { who: 'Azka', text: 'SHIP ZIRAH!!!', big: true, e: { Azka: 'happy', Hessam: 'neutral' } },
+  { who: 'Hessam', text: 'ih kok aku cemburu sih', thought: true, e: { Hessam: 'sad', Azka: 'happy' }, zs: [1.6, 1.8] },
+  { who: 'Hessam', text: 'aku kan ga suka sama ara!', thought: true, e: { Hessam: 'sad', Azka: 'happy' } },
+];
+const HessamAzkaScene: React.FC = () => {
+  const { f, within, line, speaker, ex, idx } = useLine(LHA, 20, 'tight');
+  const cam = camAt(f, ak(LHA, 20, HA_PL, { t: 0, cx: 640, cy: 400, z: 1.05 }, 1.2, 1.35));
+  return (
+    <Scn>
+      <Stage>
+        <CamG cam={cam}>
+          <ClassBG noBoard />
+          <Character name="Hessam" {...HA_PL.Hessam!} lookDir={idx >= 1 ? 0.2 : 0.8} headTilt={idx >= 1 ? 7 : 0} expr={ex('Hessam')} speaking={speaker === 'Hessam' && !line?.thought} seed={5} />
+          <Character name="Azka" {...HA_PL.Azka!} lookDir={-0.8} expr={ex('Azka', 'happy')} speaking={speaker === 'Azka'} seed={8} />
+          <Table x0={270} x1={570} top={585} />
+          <Table x0={710} x1={1010} top={585} />
+        </CamG>
+      </Stage>
+      <Say line={line} within={within} cam={cam} places={HA_PL} />
+    </Scn>
+  );
+};
+
+/* ---- Lorong: Ara & Hirzi berjalan membawa plastik; dinding berulang PINTU-JENDELA x3-PINTU ---- */
+const HALL_LINES: Line[] = [
+  { who: 'Ara', text: 'Ih zii, akuu tadii ngomong sama hessam!', e: { Ara: 'happy', Hirzi: 'neutral' } },
+  { who: 'Hirzi', text: 'terus emangnya kenapa?', e: { Hirzi: 'curious', Ara: 'happy' } },
+  { who: 'Ara', text: 'iiiihh kan aku suka cowo yang kacamataan 💗', e: { Ara: 'blush', Hirzi: 'neutral' } },
+  { who: 'Hirzi', text: 'loh kamu gatau kah', e: { Hirzi: 'worry', Ara: 'curious' } },
+  { who: 'Ara', text: 'hah, kenapa ada apa?!', e: { Ara: 'shock', Hirzi: 'worry' } },
+  { who: 'Hirzi', text: 'dia udh punya deketan', e: { Hirzi: 'worry', Ara: 'shock' } },
+];
+const HALL_P: Pl = { Hirzi: { x: 820, y: 670 }, Ara: { x: 470, y: 670 } };
+const HALL_PERIOD = 1015; // jarak dari satu pintu ke pintu berikutnya
+
+const HallWall: React.FC<{ sc: number }> = ({ sc }) => {
+  const o = sc % HALL_PERIOD;
+  const fl = sc % 160;
+  return (
+    <g>
+      <rect width={1280} height={720} fill="#dbe6ef" />
+      <rect y={500} width={1280} height={220} fill="#c9d2db" />
+      {Array.from({ length: 10 }).map((_, i) => (
+        <line key={i} x1={i * 160 - fl} y1={500} x2={i * 160 - fl - 50} y2={720} stroke="#b8c2cd" strokeWidth={3} />
+      ))}
+      <g transform={`translate(${-o},0)`}>
+        {[0, 1, 2].map((c) => (
+          <g key={c} transform={`translate(${c * HALL_PERIOD},0)`}>
+            {/* PINTU */}
+            <rect x={35} y={90} width={145} height={410} fill="#a87954" stroke="#765239" strokeWidth={8} />
+            <circle cx={160} cy={300} r={7} fill="#fde68a" />
+            {/* JENDELA x3 */}
+            {[210, 480, 750].map((wx) => (
+              <g key={wx}>
+                <rect x={wx} y={115} width={245} height={290} fill="#bde5f5" stroke="#8ba2b3" strokeWidth={10} />
+                <line x1={wx + 122} y1={115} x2={wx + 122} y2={405} stroke="#8ba2b3" strokeWidth={7} />
+              </g>
+            ))}
+          </g>
+        ))}
+      </g>
+    </g>
+  );
 };
 
 const HallwayScene: React.FC = () => {
-  const lines: Line[] = [
-    { who: 'Ara', text: 'Ih zii, akuu tadii ngomong sama hessam!', e: { Ara: 'happy', Hirzi: 'neutral' } },
-    { who: 'Hirzi', text: 'terus emangnya kenapa?', e: { Hirzi: 'curious', Ara: 'happy' } },
-    { who: 'Ara', text: 'iiiihh kan aku suka cowo yang kacamataan 💗', e: { Ara: 'blush', Hirzi: 'neutral' } },
-    { who: 'Hirzi', text: 'loh kamu gatau kah', e: { Hirzi: 'worry', Ara: 'curious' } },
-    { who: 'Ara', text: 'hah, kenapa ada apa?!', e: { Ara: 'shock', Hirzi: 'worry' } },
-    { who: 'Hirzi', text: 'dia udh punya deketan', e: { Hirzi: 'worry', Ara: 'shock' } },
-  ];
-  const { f, within, line, speaker, ex } = useLine(lines, 30, true);
-  const places: Pl = { Hirzi: {x:820,y:670}, Ara:{x:470,y:670} };
-  const endAt = totalLen(lines,30,true);
-  const cam = camAt(f,[{t:0,cx:820,cy:400,z:1.25},{t:30,cx:640,cy:400,z:1.1},{t:100,cx:640,cy:400,z:1.1},{t:endAt-25,cx:470,cy:380,z:2.8}]);
-  return <Scn><Stage><CamG cam={cam}>
-    <rect width={1280} height={720} fill="#dbe6ef"/><rect y={500} width={1280} height={220} fill="#c9d2db"/>
-    {/* Dinding lorong: pintu dan jendela lebar berjauhan */}
-    <rect x={35} y={90} width={145} height={410} fill="#a87954" stroke="#765239" strokeWidth={8}/>
-    <rect x={210} y={115} width={245} height={290} fill="#bde5f5" stroke="#8ba2b3" strokeWidth={10}/>
-    <line x1={332} y1={115} x2={332} y2={405} stroke="#8ba2b3" strokeWidth={7}/>
-    <rect x={480} y={115} width={245} height={290} fill="#bde5f5" stroke="#8ba2b3" strokeWidth={10}/>
-    <line x1={602} y1={115} x2={602} y2={405} stroke="#8ba2b3" strokeWidth={7}/>
-    <rect x={750} y={115} width={245} height={290} fill="#bde5f5" stroke="#8ba2b3" strokeWidth={10}/>
-    <line x1={872} y1={115} x2={872} y2={405} stroke="#8ba2b3" strokeWidth={7}/>
-    <rect x={1050} y={90} width={145} height={410} fill="#a87954" stroke="#765239" strokeWidth={8}/>
-    <Character name="Hirzi" {...places.Hirzi!} walking={false} lookDir={-1} expr={ex('Hirzi')} speaking={speaker==='Hirzi'} seed={7}/>
-    <Character name="Ara" {...places.Ara!} walking={false} lookDir={1} expr={f>=endAt-20?'sad':ex('Ara')} speaking={speaker==='Ara'} seed={1}/>
-  </CamG></Stage>
-  <Say line={line} within={within} cam={cam} places={places}/>
-  {f>=endAt-20&&<div style={{position:'absolute',inset:0,background:'rgba(0,0,0,0.08)'}}/>}
-  </Scn>;
+  const { f, within, line, speaker, ex } = useLine(HALL_LINES, 30, 'tight');
+  const endAt = totalLen(HALL_LINES, 30, 'tight');
+  const cam = camAt(f, [{ t: 0, cx: 640, cy: 400, z: 1.1 }]); // kamera diam, tanpa zoom ke wajah Ara
+  const sc = f * 3.2; // dinding bergeser ke kiri karena mereka berjalan
+  const sad = f >= endAt - 20;
+  return (
+    <Scn>
+      <Stage>
+        <CamG cam={cam}>
+          <HallWall sc={sc} />
+          <Character name="Hirzi" {...HALL_P.Hirzi!} walking holdBag lookDir={-1} expr={ex('Hirzi')} speaking={speaker === 'Hirzi'} seed={7} />
+          <Character name="Ara" {...HALL_P.Ara!} walking holdBag lookDir={1} expr={sad ? 'sad' : ex('Ara')} speaking={speaker === 'Ara'} seed={1} />
+        </CamG>
+      </Stage>
+      <Say line={line} within={within} cam={cam} places={HALL_P} />
+      {sad && <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.08)' }} />}
+    </Scn>
+  );
 };
 
 /* ---- Penutup ---- */
@@ -1012,59 +1258,80 @@ const T_BIKE = sec(12);
 const T_METEOR = sec(5);
 const T_DARK = sec(2);
 const T_DARK_SHORT = sec(1);
-const T_CLASS = totalLen(L3, 105, true);
-const T_RAKHA = sec(7);
-const T_REMAKE = totalLen(L6, 60, true);
-const T_BENCH = totalLen(L7, 60, true);
-const T_CANTEEN = totalLen(L8, 60, true);
+const T_CLASS = totalLen(L3, 105, 'tight');
+const T_NOTIF = totalLen(L5, 60, 'tight');
+const T_RAKHA = sec(10);
+const T_REMAKE = totalLen(L6, 60, 'tight');
+const T_BENCH = totalLen(L7, 60, 'tight');
 const T_KOP = sec(5);
-const T_HIRZI = totalLen(L10, 30, true);
-const T_NOTIFY = totalLen(NotifyLines, 40, true);
-const T_GARBAGE = sec(6);
-const T_CELEBRATE = sec(7);
-const T_JEALOUS = sec(4);
-const T_HALL = totalLen([
-  {who:'Ara',text:'Ih zii, akuu tadii ngomong sama hessam!'},
-  {who:'Hirzi',text:'terus emangnya kenapa?'},
-  {who:'Ara',text:'iiiihh kan aku suka cowo yang kacamataan 💗'},
-  {who:'Hirzi',text:'loh kamu gatau kah'},
-  {who:'Ara',text:'hah, kenapa ada apa?!'},
-  {who:'Hirzi',text:'dia udh punya deketan'},
-], 30, true) + sec(2);
+const T_CANTEEN = totalLen(L8, 60, 'tight');
+const T_HIRZI = totalLen(L10, 30, 'tight') + sec(3); // + reaksi 😒
+const T_NOTIFY = totalLen(NotifyLines, 40, 'tight');
+const T_GARBAGE = sec(10.5);
+const T_NL = totalLen(LNL, 30, 'tight');
+const T_HA = totalLen(LHA, 20, 'tight');
+const T_HALL = totalLen(HALL_LINES, 30, 'tight') + sec(2);
 
-type Segment = { key: string; duration: number; dark?: boolean; component: React.FC };
+// "dark: true" = transisi gelap. Prinsipnya: scene sebelumnya memudar perlahan jadi hitam,
+// lalu hitamnya memudar kembali menjadi scene berikutnya (masing-masing setengah durasi transisi).
+type Segment = { key: string; duration: number; dark?: boolean; component?: React.FC };
 const SEGMENTS: Segment[] = [
-  {key:'bike',duration:T_BIKE,component:BikeScene},
-  {key:'meteor',duration:T_METEOR,component:MeteorScene},
-  {key:'dark-a',duration:T_DARK,dark:true,component:BlackTransition},
-  {key:'trio',duration:T_CLASS,component:ClassScene3},
-  {key:'notif',duration:totalLen(L5, 60, true),component:NotifScene},
-  {key:'rakha',duration:T_RAKHA,component:AraScene},
-  {key:'dark-b',duration:T_DARK,dark:true,component:BlackTransition},
-  {key:'remake',duration:T_REMAKE,component:RemakeScene},
-  {key:'hirzi-jealous',duration:T_HIRZI,component:HirziScene},
-  {key:'bench',duration:T_BENCH,component:BenchScene},
-  {key:'koperasi',duration:T_KOP,component:KopScene},
-  {key:'canteen',duration:T_CANTEEN,component:CanteenScene},
-  {key:'dark-pre-notify',duration:T_DARK,dark:true,component:BlackTransition},
-  {key:'notify',duration:T_NOTIFY,component:NotifyScene},
-  {key:'dark-c',duration:T_DARK_SHORT,dark:true,component:BlackTransition},
-  {key:'garbage',duration:T_GARBAGE,component:GarbageScene},
-  {key:'celebration',duration:T_CELEBRATE,component:CelebrationScene},
-  {key:'hessam-jealous',duration:T_JEALOUS,component:JealousHessamScene},
-  {key:'dark-d',duration:T_DARK,dark:true,component:BlackTransition},
-  {key:'hallway',duration:T_HALL,component:HallwayScene},
+  { key: 'bike', duration: T_BIKE, component: BikeScene },
+  { key: 'meteor', duration: T_METEOR, component: MeteorScene },
+  { key: 'dark-a', duration: T_DARK, dark: true },
+  { key: 'trio', duration: T_CLASS, component: ClassScene3 },
+  { key: 'notif', duration: T_NOTIF, component: NotifScene },
+  { key: 'rakha', duration: T_RAKHA, component: AraScene },
+  { key: 'dark-b', duration: T_DARK, dark: true },
+  { key: 'remake', duration: T_REMAKE, component: RemakeScene },
+  { key: 'bench', duration: T_BENCH, component: BenchScene },
+  { key: 'koperasi', duration: T_KOP, component: KopScene },
+  { key: 'canteen', duration: T_CANTEEN, component: CanteenScene },
+  { key: 'hirzi-jealous', duration: T_HIRZI, component: HirziScene },
+  { key: 'dark-pre-notify', duration: T_DARK, dark: true },
+  { key: 'notify', duration: T_NOTIFY, component: NotifyScene },
+  { key: 'dark-c', duration: T_DARK_SHORT, dark: true },
+  { key: 'garbage', duration: T_GARBAGE, component: GarbageScene },
+  { key: 'nayla-lucy', duration: T_NL, component: NaylaLucyScene },
+  { key: 'hessam-azka', duration: T_HA, component: HessamAzkaScene },
+  { key: 'dark-d', duration: T_DARK, dark: true },
+  { key: 'hallway', duration: T_HALL, component: HallwayScene },
 ];
-const OFFSETS: number[] = [];
+
+type Placed = { key: string; start: number; duration: number; fin: number; fout: number; component: React.FC };
+const PLACED: Placed[] = [];
 let frameCursor = 0;
-for (const seg of SEGMENTS) { OFFSETS.push(frameCursor); frameCursor += seg.duration; }
+SEGMENTS.forEach((s, i) => {
+  if (s.dark || !s.component) return;
+  const prev = SEGMENTS[i - 1];
+  const next = SEGMENTS[i + 1];
+  const fin = prev?.dark ? Math.round(prev.duration / 2) : 0;
+  const fout = next?.dark ? Math.round(next.duration / 2) : 0;
+  const duration = s.duration + fout; // ekor scene dipakai untuk memudar ke hitam
+  PLACED.push({ key: s.key, start: frameCursor, duration, fin, fout, component: s.component });
+  frameCursor += duration;
+});
 export const TOTAL_FRAMES_PROLOG = frameCursor;
+
+const FadeWrap: React.FC<{ fin: number; fout: number; children: React.ReactNode }> = ({ fin, fout, children }) => {
+  const f = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const a = fin > 0 ? sm(Math.min(1, f / fin)) : 1;
+  const b = fout > 0 ? sm(Math.min(1, (durationInFrames - f) / fout)) : 1;
+  return <AbsoluteFill style={{ opacity: Math.min(a, b) }}>{children}</AbsoluteFill>;
+};
 
 export const PrologEpisode2: React.FC = () => (
   <AbsoluteFill style={{ backgroundColor: '#000', fontFamily: FONT }}>
-    {SEGMENTS.map((seg, i) => {
-      const Component = seg.component;
-      return <Sequence key={seg.key} from={OFFSETS[i]} durationInFrames={seg.duration}><Component /></Sequence>;
+    {PLACED.map((p) => {
+      const Component = p.component;
+      return (
+        <Sequence key={p.key} from={p.start} durationInFrames={p.duration}>
+          <FadeWrap fin={p.fin} fout={p.fout}>
+            <Component />
+          </FadeWrap>
+        </Sequence>
+      );
     })}
   </AbsoluteFill>
 );
