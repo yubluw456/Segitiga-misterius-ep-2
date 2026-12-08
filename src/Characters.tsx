@@ -1495,4 +1495,4 @@ export const Character: React.FC<CharProps> = ({
       )}
     </g>
   );
-};p
+};
