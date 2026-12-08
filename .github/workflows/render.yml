@@ -4,13 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       composition_id:
-        description: "Composition ID yang akan dirender"
+        description: "Pilih video yang akan dirender"
         required: true
-        default: "SegitigaMisteriusEp1"
+        type: choice
+        default: "Prologdandua"
+        options:
+          - Prologdandua
+          - SegitigaMisteriusEp2
+          - SegitigaMisteriusEp3
+          - SegitigaMisteriusEp4
+          - SegitigaMisteriusEp5
+          - CastPreview
+          - CastPreview2
       output_name:
-        description: "Nama file hasil render (tanpa .mp4)"
-        required: true
-        default: "SegitigaMisteriusEp1"
+        description: "Nama file hasil (tanpa .mp4). Kosongkan = pakai nama video"
+        required: false
+        default: ""
 
 jobs:
   render:
@@ -18,7 +27,7 @@ jobs:
     timeout-minutes: 360
     env:
       COMP_ID: ${{ inputs.composition_id }}
-      OUT_NAME: ${{ inputs.output_name }}
+      OUT_NAME: ${{ inputs.output_name || inputs.composition_id }}
 
     steps:
       - name: Checkout repository
@@ -48,8 +57,8 @@ jobs:
       - name: Upload rendered video
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.output_name }}
-          path: out/${{ inputs.output_name }}.mp4
+          name: ${{ env.OUT_NAME }}
+          path: out/${{ env.OUT_NAME }}.mp4
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
