@@ -919,6 +919,7 @@ const Scene5: React.FC = () => {
 
 const EndCard: React.FC = () => {
   const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const pop = spring({ frame: Math.max(0, f - 6), fps, config: { damping: 10 } });
   return (
     <Scn fin={6}>
@@ -1464,6 +1465,7 @@ const TG2 = lineStarts(LG2, IG2, 'tight');
 const D_G2 = totalLen(LG2, IG2, 'tight');
 const SceneG2: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(LG2, IG2, 'tight');
+  const { fps } = useVideoConfig();
   const places: Pl = { Ara: A32, Rakha: R32, Naura: N32 };
   const cam = camAt(f, ak(LG2, IG2, places, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5));
   const nx = interpolate(f, [TG2[2], TG2[2] + 100], [1450, N32.x], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
