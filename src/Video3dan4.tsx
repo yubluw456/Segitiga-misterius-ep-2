@@ -25,7 +25,7 @@ import {
 import type { Cam, CamKey, Line, Name, Place, Pose } from './Characters';
 
 /* =====================================================================
-   SEGITIGA MISTERIUS - EPISODE 3 + 4  (digabung)   (1280x720, 30fps)
+   SEGITIGA MISTERIUS - EPISODE 3 + 4 (digabung) (1280x720)
    - Mulai layar hitam + teks "Keesokan Harinya...", lalu memudar ke scene taman
    - Bubble tanpa jeda (mode 'tight'), tiap bubble 3 detik
    - Hujan: hanya kilatan cahaya (tanpa petir)
@@ -919,7 +919,6 @@ const Scene5: React.FC = () => {
 
 const EndCard: React.FC = () => {
   const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
   const pop = spring({ frame: Math.max(0, f - 6), fps, config: { damping: 10 } });
   return (
     <Scn fin={6}>
@@ -1051,17 +1050,67 @@ const ParkWorld: React.FC<{
 
 
 
-/* ---- Scene A: Ara & Yusuf ngobrol di bangku taman ---- */
-const INTRO_A = sec(3);
-const LA: Line[] = [
-  { who: 'Yusuf', text: 'ceritain aja ra', e: { Yusuf: 'curious', Ara: 'sad' } },
-  { who: 'Ara', text: 'jadi suf, trrnyata..', e: { Ara: 'sad', Yusuf: 'worry' } },
-];
-const D_A = totalLen(LA, INTRO_A, 'tight');
+/* ---- Scene A: Ara murung sendirian, Yusuf menghampiri dari kanan ---- */
+const A_ALONE = sec(2);
+const A_APPROACH = sec(2.5);
+const A_Q_START = A_ALONE + sec(0.4);
+const A_REPLY_START = A_ALONE + A_APPROACH;
+const A_Q_END = A_REPLY_START;
+const A_REPLY_END = A_REPLY_START + sec(2);
+const A_WHITE_START = A_REPLY_END;
+const A_WHITE_END = A_WHITE_START + sec(2);
+const A_TELL_START = A_WHITE_END;
+const A_TELL_END = A_TELL_START + sec(3);
+const A_CONT_START = A_TELL_END;
+const D_A = A_CONT_START + sec(3);
+
 const SceneA: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(LA, INTRO_A, 'tight');
-  const places: Pl = { Ara: BENCH_ARA, Yusuf: BENCH_YUSUF };
-  const cam = camAt(f, ak(LA, INTRO_A, places, { t: 0, cx: 640, cy: 400, z: 1 }, 1.9, 2.2));
+  const f = useCurrentFrame();
+  const yusufX = interpolate(
+    f,
+    [A_ALONE, A_ALONE + A_APPROACH],
+    [1500, 535],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+  );
+  const araExpr = f < A_REPLY_START ? 'sad' : f < A_REPLY_END ? 'shock' : 'sad';
+  const yusufExpr = f < A_Q_START ? 'neutral' : f < A_REPLY_START ? 'worry' : 'curious';
+  const cam: Cam = { cx: 640, cy: 420, z: 1.12 };
+  const araPlace: Place = BENCH_ARA;
+  const yusufPlace: Place = { x: yusufX, y: GY };
+
+  let line: Line | undefined;
+  let speaker: Name | undefined;
+  let lineStart = 0;
+  if (f >= A_Q_START && f < A_Q_END) {
+    line = { who: 'Yusuf', text: 'Ara, kamu kenapa kok sedih?' };
+    speaker = 'Yusuf';
+    lineStart = A_Q_START;
+  } else if (f >= A_REPLY_START && f < A_REPLY_END) {
+    line = { who: 'Ara', text: 'loh yusuf?' };
+    speaker = 'Ara';
+    lineStart = A_REPLY_START;
+  } else if (f >= A_TELL_START && f < A_TELL_END) {
+    line = { who: 'Yusuf', text: 'ceritain aja ra' };
+    speaker = 'Yusuf';
+    lineStart = A_TELL_START;
+  } else if (f >= A_CONT_START) {
+    line = { who: 'Ara', text: 'jadi suf, trrnyata..' };
+    speaker = 'Ara';
+    lineStart = A_CONT_START;
+  }
+
+  const whiteOpacity = interpolate(
+    f,
+    [A_WHITE_START, A_WHITE_START + 8, A_WHITE_END - 8, A_WHITE_END],
+    [0, 1, 1, 0],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+  );
+  const yusufWalk = f >= A_ALONE && f < A_ALONE + A_APPROACH;
+  const yusufLook = yusufWalk ? -1 : -0.7;
+  const yusufTalking = speaker === 'Yusuf';
+  const araTalking = speaker === 'Ara';
+  const popWithin = Math.max(0, f - lineStart);
+
   return (
     <Scn>
       <Stage>
@@ -1070,15 +1119,40 @@ const SceneA: React.FC = () => {
           <ParkWorld
             sitters={
               <>
-                <Character name="Ara" {...BENCH_ARA} lookDir={1} expr={ex('Ara')} speaking={speaker === 'Ara'} seed={1} />
-                <Character name="Yusuf" {...BENCH_YUSUF} lookDir={-1} expr={ex('Yusuf')} speaking={speaker === 'Yusuf'} seed={9} />
+                <Character
+                  name="Ara"
+                  {...BENCH_ARA}
+                  lookDir={f < A_REPLY_START ? 0.2 : 1}
+                  expr={araExpr as any}
+                  speaking={araTalking}
+                  seed={1}
+                />
+                <Character
+                  name="Yusuf"
+                  x={yusufX}
+                  y={GY}
+                  walking={yusufWalk}
+                  lookDir={yusufLook}
+                  expr={yusufExpr as any}
+                  speaking={yusufTalking}
+                  seed={9}
+                />
               </>
             }
           />
         </CamG>
       </Stage>
-      {line && <Bubble who={line.who} text={line.text} within={within} {...bubbleAt(cam, line.who, line.who === 'Ara' ? BENCH_ARA : BENCH_YUSUF)} />}
-      <Narration items={[{ from: 40, dur: 80, text: 'Taman sekolah, sepulang jam pelajaran...' }]} />
+      {line && (
+        <Bubble
+          who={line.who}
+          text={line.text}
+          within={popWithin}
+          {...bubbleAt(cam, line.who, line.who === 'Ara' ? araPlace : yusufPlace)}
+        />
+      )}
+      {whiteOpacity > 0 && (
+        <AbsoluteFill style={{ backgroundColor: '#fff', opacity: whiteOpacity }} />
+      )}
     </Scn>
   );
 };
@@ -1390,7 +1464,6 @@ const TG2 = lineStarts(LG2, IG2, 'tight');
 const D_G2 = totalLen(LG2, IG2, 'tight');
 const SceneG2: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(LG2, IG2, 'tight');
-  const { fps } = useVideoConfig();
   const places: Pl = { Ara: A32, Rakha: R32, Naura: N32 };
   const cam = camAt(f, ak(LG2, IG2, places, { t: 0, cx: 640, cy: 420, z: 1 }, 1.3, 1.5));
   const nx = interpolate(f, [TG2[2], TG2[2] + 100], [1450, N32.x], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
@@ -1527,7 +1600,7 @@ const SceneBack: React.FC = () => {
 
 
 /* =============================== TIMELINE =============================== */
-// Urutan: Keesokan Harinya... -> Episode 3 (taman, hujan, lorong, flashback) -> Episode 4 (matcha s/d UKS)
+// Urutan: Keesokan Harinya... -> Ara murung & Yusuf menghampiri -> Episode 3 -> Episode 4
 const LIST: { key: string; duration: number; C: React.FC }[] = [
   { key: 'a', duration: D_A, C: SceneA },
   { key: 'b', duration: D_B, C: SceneB },
