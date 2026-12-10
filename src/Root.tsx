@@ -8,6 +8,7 @@ import {
 
 import { SegitigaMisterius, TOTAL_FRAMES } from './Video';
 import { Episode3dan4, TOTAL_FRAMES_EP34 } from './Video3dan4';
+import { Episode6, TOTAL_FRAMES_EP6 } from './Video6';
 import { Episode3, TOTAL_FRAMES_EP3 } from './Video3';
 import { Episode4, TOTAL_FRAMES_EP4 } from './Video4';
 import { Episode5, TOTAL_FRAMES_EP5 } from './Video5';
@@ -66,6 +67,15 @@ export const RemotionRoot: React.FC = () => {
         id="SegitigaMisteriusEp5"
         component={Episode5}
         durationInFrames={TOTAL_FRAMES_EP5}
+        fps={30}
+        width={1280}
+        height={720}
+      />
+
+      <Composition
+        id="SegitigaMisteriusEp6"
+        component={Episode6}
+        durationInFrames={TOTAL_FRAMES_EP6}
         fps={30}
         width={1280}
         height={720}
