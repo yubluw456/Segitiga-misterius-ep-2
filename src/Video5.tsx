@@ -7,6 +7,7 @@ import {
   FONT,
   Silhouette,
   Stage,
+  camAt,
   headCenter,
   headTop,
   lineStarts,
@@ -14,7 +15,7 @@ import {
   totalLen,
   useLine,
 } from './Characters';
-import type { Cam, Expr, Line, Name, Pose } from './Characters';
+import type { Cam, CamKey, Expr, Line, Name, Pose } from './Characters';
 
 /* =====================================================================
    SEGITIGA MISTERIUS - EPISODE 5 : COUNCILS CREATED  (1280x720, 30fps)
@@ -24,7 +25,6 @@ const cl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 const prog = (f: number, a: number, b: number) => cl((f - a) / (b - a));
 const eio = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-const WIDE: Cam = { cx: 640, cy: 360, z: 1 };
 
 const clampCam = (c: Cam, ext = 700): Cam => ({
   z: c.z,
@@ -97,83 +97,6 @@ const BlackScene: React.FC = () => <AbsoluteFill style={{ backgroundColor: '#000
 
 const GY = 668;
 
-/* =============================== OPENING =============================== */
-const TitleCard5: React.FC = () => {
-  const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const pop = spring({ frame: Math.max(0, f - 8), fps, config: { damping: 11 } });
-  const pop2 = spring({ frame: Math.max(0, f - 34), fps, config: { damping: 12 } });
-  const pop3 = spring({ frame: Math.max(0, f - 56), fps, config: { damping: 12 } });
-  return (
-    <Scn fin={6} fout={6}>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(135deg,#071f12,#14532d 52%,#22793d)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: FONT,
-        }}
-      >
-        <svg viewBox="0 0 1280 720" width={1280} height={720} style={{ position: 'absolute', inset: 0 }}>
-          {[0, 1, 2].map((i) => {
-            const cx = 240 + i * 400;
-            const cy = 150 + (i % 2) * 380;
-            const r = 70 + i * 12;
-            return (
-              <polygon
-                key={i}
-                points={`${cx},${cy - r} ${cx - r},${cy + r * 0.8} ${cx + r},${cy + r * 0.8}`}
-                fill="none"
-                stroke="rgba(187,247,208,0.24)"
-                strokeWidth={6}
-                transform={`rotate(${f * (i % 2 ? -0.7 : 0.7)} ${cx} ${cy})`}
-              />
-            );
-          })}
-        </svg>
-        <div
-          style={{
-            transform: `scale(${pop})`,
-            fontSize: 104,
-            fontWeight: 800,
-            color: '#ecfdf5',
-            textShadow: '0 6px 0 #052e16, 0 12px 30px rgba(0,0,0,0.5)',
-            textAlign: 'center',
-          }}
-        >
-          SEGITIGA MISTERIUS
-        </div>
-        <div
-          style={{
-            transform: `scale(${pop2})`,
-            marginTop: 20,
-            fontSize: 46,
-            fontWeight: 800,
-            color: '#064e3b',
-            background: '#bbf7d0',
-            padding: '4px 40px',
-            borderRadius: 40,
-          }}
-        >
-          Episode 5
-        </div>
-        <div
-          style={{
-            transform: `scale(${pop3})`,
-            marginTop: 16,
-            fontSize: 40,
-            fontWeight: 800,
-            letterSpacing: 6,
-            color: '#86efac',
-          }}
-        >
-          COUNCILS CREATED
-        </div>
-      </AbsoluteFill>
-    </Scn>
-  );
-};
-
 /* =============================== SHARED BACKGROUNDS =============================== */
 const UksRoomBG: React.FC = () => (
   <g>
@@ -228,14 +151,6 @@ const TeaCup: React.FC<{ x: number; y: number }> = ({ x, y }) => {
   );
 };
 
-// menghitung posisi dunia ujung tangan kanan Character berdasarkan sudut armR
-const rightHandWorld = (x: number, y: number, size: number, armR: number) => {
-  const rad = (armR * Math.PI) / 180;
-  const lx = 29 - 76 * Math.sin(rad);
-  const ly = -192 + 76 * Math.cos(rad);
-  return { x: x + size * lx, y: y + size * ly };
-};
-
 const OutsideUksBG: React.FC = () => (
   <g>
     <defs>
@@ -283,18 +198,16 @@ const OutsideUksBG: React.FC = () => (
   </g>
 );
 
-/* =============================== SCENE 1 : UKS =============================== */
+/* =============================== SCENE 1 : UKS (LANJUTAN VIDEO 3&4) =============================== */
 const L1: Line[] = [
-  /* 0 */ { who: 'Hessam', text: 'Syiefa?', e: { Hessam: 'curious', Syiefa: 'happy' } },
-  /* 1 */ { who: 'Syiefa', text: 'ini minum dulu', e: { Hessam: 'neutral', Syiefa: 'happy' } },
-  /* 2 */ { who: 'Syiefa', text: '', dur: 45, e: { Hessam: 'neutral', Syiefa: 'happy' } }, // taruh teh di nakas
-  /* 3 */ { who: 'Udil', text: '', dur: 65, e: { Hessam: 'neutral', Syiefa: 'happy', Udil: 'happy', Nala: 'happy' } }, // Udil & Nala masuk
-  /* 4 */ { who: 'Udil', text: 'weh mas, alhamdulillah udah bangun', e: { Udil: 'happy', Nala: 'happy', Hessam: 'neutral', Syiefa: 'happy' } },
-  /* 5 */ { who: 'Nala', text: 'syiefa, kami urus hessam nya dulu ya', e: { Nala: 'happy', Udil: 'happy', Syiefa: 'happy', Hessam: 'neutral' } },
-  /* 6 */ { who: 'Syiefa', text: 'iya gapapa', e: { Syiefa: 'happy', Nala: 'happy', Udil: 'happy', Hessam: 'neutral' } },
-  /* 7 */ { who: 'Syiefa', text: '', dur: 95, e: { Syiefa: 'happy', Nala: 'happy', Udil: 'happy', Hessam: 'neutral' } }, // Syiefa keluar, Nala & Udil mendekat
+  /* 0 */ { who: 'Syiefa', text: '', dur: 18, e: { Hessam: 'neutral', Syiefa: 'happy' } }, // jeda singkat, teh sudah di atas lemari kecil
+  /* 1 */ { who: 'Udil', text: '', dur: 65, e: { Hessam: 'neutral', Syiefa: 'happy', Udil: 'happy', Nala: 'happy' } }, // Udil & Nala masuk
+  /* 2 */ { who: 'Udil', text: 'weh mas, alhamdulillah udah bangun', e: { Udil: 'happy', Nala: 'happy', Hessam: 'neutral', Syiefa: 'happy' } },
+  /* 3 */ { who: 'Nala', text: 'syiefa, kami urus hessam nya dulu ya', e: { Nala: 'happy', Udil: 'happy', Syiefa: 'happy', Hessam: 'neutral' } },
+  /* 4 */ { who: 'Syiefa', text: 'iya gapapa', e: { Syiefa: 'happy', Nala: 'happy', Udil: 'happy', Hessam: 'neutral' } },
+  /* 5 */ { who: 'Syiefa', text: '', dur: 95, e: { Syiefa: 'happy', Nala: 'happy', Udil: 'happy', Hessam: 'neutral' } }, // Syiefa keluar, Nala & Udil mendekat
 ];
-const I1 = 24;
+const I1 = 10;
 const T1 = lineStarts(L1, I1, 'tight');
 const D1 = totalLen(L1, I1, 'tight');
 
@@ -303,31 +216,22 @@ const Scene1: React.FC = () => {
   const HX = 420;
   const HY = 560 + 55 * 1.3;
 
-  // posisi Syiefa (tengah = 830, lalu keluar ke kanan)
-  const syLeave = prog(f, T1[7], T1[7] + 95);
+  // posisi Syiefa (sudah di samping nakas = 830, lalu keluar ke kanan)
+  const syLeave = prog(f, T1[5], T1[5] + 95);
   const syX = lerp(830, 1480, syLeave);
 
-  // sudut lengan kanan Syiefa memegang teh (positif = ke kiri menuju Hessam/nakas)
-  const putP = prog(f, T1[2], T1[2] + 35);
-  const syArmR = f < T1[2] ? 68 : f < T1[2] + 35 ? lerp(68, 42, putP) : undefined;
-  const handPos = rightHandWorld(830, GY, 1.22, f < T1[2] ? 68 : lerp(68, 42, putP));
-  const teaOnTable = f >= T1[2] + 22;
-  const teaX = teaOnTable ? 712 : handPos.x;
-  const teaY = teaOnTable ? 516 : handPos.y;
-
-  // Udil & Nala masuk dari kanan ke belakang Syiefa (kanan = 1040 & 1170), lalu mendekat ke kasur (790 & 910)
-  const enterP = prog(f, T1[3], T1[3] + 65);
-  const approachP = prog(f, T1[7] + 15, T1[7] + 90);
-  const udilX = f < T1[3] ? 1500 : f < T1[7] + 15 ? lerp(1460, 1040, eio(enterP)) : lerp(1040, 800, eio(approachP));
-  const nalaX = f < T1[3] ? 1620 : f < T1[7] + 15 ? lerp(1580, 1170, eio(enterP)) : lerp(1170, 920, eio(approachP));
-  const udilWalk = (f >= T1[3] && f < T1[3] + 65) || (f >= T1[7] + 15 && f < T1[7] + 90);
+  // Udil & Nala masuk dari kanan ke belakang Syiefa (kanan = 1040 & 1170), lalu mendekat ke kasur (800 & 920)
+  const enterP = prog(f, T1[1], T1[1] + 65);
+  const approachP = prog(f, T1[5] + 15, T1[5] + 90);
+  const udilX = f < T1[1] ? 1500 : f < T1[5] + 15 ? lerp(1460, 1040, eio(enterP)) : lerp(1040, 800, eio(approachP));
+  const nalaX = f < T1[1] ? 1620 : f < T1[5] + 15 ? lerp(1580, 1170, eio(enterP)) : lerp(1170, 920, eio(approachP));
+  const udilWalk = (f >= T1[1] && f < T1[1] + 65) || (f >= T1[5] + 15 && f < T1[5] + 90);
   const nalaWalk = udilWalk;
 
-  // kamera: zoom in ke muka Hessam (tidak terlalu dekat), lalu zoom out setelah dialog pertama, center ke Syiefa saat Udil & Nala masuk
+  // kamera: langsung memperlihatkan Syiefa yang sudah menaruh teh di atas lemari kecil & Hessam, lalu geser sedikit saat Udil & Nala masuk
   const cam = camBlend(f, [
-    { t: 0, fn: () => ({ cx: 455, cy: headCenter('Hessam', { x: HX, y: HY, pose: 'sit' }) + 15, z: 1.55 }) },
-    { t: T1[1], fn: () => ({ cx: 650, cy: 420, z: 1.15 }), blend: 26 },
-    { t: T1[3], fn: () => ({ cx: 830, cy: 425, z: 1.15 }), blend: 24 },
+    { t: 0, fn: () => ({ cx: 665, cy: 420, z: 1.15 }) },
+    { t: T1[1], fn: () => ({ cx: 830, cy: 425, z: 1.15 }), blend: 24 },
   ]);
 
   const pos = (who: Name) => {
@@ -338,7 +242,7 @@ const Scene1: React.FC = () => {
   };
 
   return (
-    <Scn fin={8} fout={6}>
+    <Scn fin={0} fout={6}>
       <Stage>
         <CamG cam={cam}>
           <UksRoomBG />
@@ -349,7 +253,7 @@ const Scene1: React.FC = () => {
             pose="sit"
             lookDir={0.6}
             bruise
-            expr={ex('Hessam', 'curious')}
+            expr={ex('Hessam', 'neutral')}
             speaking={speaker === 'Hessam'}
             headTilt={3}
             seed={5}
@@ -363,22 +267,21 @@ const Scene1: React.FC = () => {
             fill="none"
             opacity={0.6}
           />
-          {/* Syiefa tampil penuh (bukan siluet) */}
+          {/* Syiefa sudah berdiri di samping lemari kecil setelah menaruh teh */}
           {syX < 1460 && (
             <Character
               name="Syiefa"
               x={syX}
               y={GY}
               walking={syLeave > 0}
-              lookDir={syLeave > 0 ? 1 : f >= T1[4] ? 0.6 : -0.8}
+              lookDir={syLeave > 0 ? 1 : f >= T1[2] ? 0.6 : -0.8}
               expr={ex('Syiefa', 'happy')}
               speaking={speaker === 'Syiefa'}
-              armR={syArmR}
               seed={8}
             />
           )}
-          {/* Teh menempel tepat di tangan Syiefa lalu ditaruh di nakas */}
-          <TeaCup x={teaX} y={teaY} />
+          {/* Teh sudah berada di atas lemari kecil (nakas) */}
+          <TeaCup x={712} y={516} />
           {/* Udil & Nala */}
           {udilX < 1480 && (
             <Character
@@ -440,7 +343,6 @@ const I2 = 24;
 const T2 = lineStarts(L2, I2, 'tight');
 const D2 = totalLen(L2, I2, 'tight');
 
-// Posisi 5 karakter (4 muat per frame kamera z=1.18): Udil(240), Syiefa(470), Hana(740), Rakha(1010), Soraya(1280), Halwa(1540)
 const POS2_X: Partial<Record<Name, number>> = {
   Udil: 240,
   Syiefa: 470,
@@ -459,15 +361,12 @@ const Scene2: React.FC = () => {
   const udilX = f < T2[18] ? -200 : lerp(215, 310, eio(udilOut));
   const syX2 = f >= T2[18] && f < T2[21] ? 520 : syX;
 
-  // Kamera otomatis bergeser center ke pembicara (sehingga 4 dari 5 orang selalu terlihat pas)
-  const targetCx = speaker && POS2_X[speaker] ? POS2_X[speaker]! : 960;
   const camSegs: CamSeg[] = [{ t: 0, fn: () => ({ cx: 980, cy: 415, z: 1.15 }) }];
   L2.forEach((l, idx) => {
     const px = POS2_X[l.who] ?? 960;
     camSegs.push({ t: T2[idx], fn: () => ({ cx: cl(px, 620, 1340), cy: 415, z: 1.15 }), blend: 16 });
   });
   const cam = camBlend(f, camSegs, 900);
-  void targetCx;
 
   const pos = (who: Name) => {
     if (who === 'Syiefa') return { x: syX2, y: ht('Syiefa', syX2, GY) };
@@ -591,6 +490,79 @@ const Scene3: React.FC = () => {
   );
 };
 
+/* =============================== FLASHBACK PROLOG (HITAM PUTIH) =============================== */
+const ClassBGFlashback: React.FC = () => (
+  <g>
+    <rect width={1280} height={720} fill="#fdf2dc" />
+    <rect y={470} width={1280} height={250} fill="#d9b48a" />
+    {Array.from({ length: 9 }).map((_, i) => (
+      <line key={i} x1={0} x2={1280} y1={500 + i * 28} y2={500 + i * 28} stroke="#c49a6c" strokeWidth={2} />
+    ))}
+    <rect y={462} width={1280} height={10} fill="#b98a5b" />
+    <rect x={70} y={90} width={230} height={200} rx={8} fill="#bfe3ff" stroke="#8b6b4a" strokeWidth={8} />
+    <line x1={185} y1={90} x2={185} y2={290} stroke="#8b6b4a" strokeWidth={6} />
+    <line x1={70} y1={190} x2={300} y2={190} stroke="#8b6b4a" strokeWidth={6} />
+    <rect x={420} y={70} width={470} height={230} fill="#fff" stroke="#94a3b8" strokeWidth={10} />
+    <text x={655} y={125} textAnchor="middle" fontSize={34} fontWeight={800} fill="#1d4ed8" fontFamily={FONT}>
+      Matematika Lanjut
+    </text>
+    <rect x={1040} y={130} width={140} height={340} rx={6} fill="#b9835a" stroke="#8b5e3c" strokeWidth={6} />
+    <circle cx={1160} cy={310} r={7} fill="#fde68a" />
+    <rect x={1030} y={64} width={160} height={46} rx={8} fill="#8b5e3c" stroke="#5a3520" strokeWidth={3} />
+    <text x={1110} y={98} textAnchor="middle" fontSize={32} fontWeight={800} fill="#fff" fontFamily={FONT}>
+      XI.2
+    </text>
+  </g>
+);
+
+const TableFB: React.FC<{ x0: number; x1: number; top: number }> = ({ x0, x1, top }) => (
+  <g>
+    <rect x={x0} y={top} width={x1 - x0} height={24} rx={6} fill="#c08a52" stroke="#8a5a2b" strokeWidth={4} />
+    <rect x={x0 + 24} y={top + 24} width={x1 - x0 - 48} height={40} fill="#a8733f" />
+    <rect x={x0 + 36} y={top + 64} width={22} height={72} fill="#8a5a2b" />
+    <rect x={x1 - 58} y={top + 64} width={22} height={72} fill="#8a5a2b" />
+  </g>
+);
+
+// Adaptasi Scene 4 dari VideoProlog-2.tsx: filter hitam putih, Rakha tidak bicara dalam hati, fokus kamera dari Rakha lalu ke Ara
+const D_FB = sec(6.5); // 195 frames
+const AraFlashbackScene: React.FC = () => {
+  const f = useCurrentFrame();
+  const A4_X = 430;
+  const A4_Y = 585 + 55 * 1.1;
+  const R4_X = 800;
+  const R4_Y = 585 + 55 * 1.3;
+
+  const keys: CamKey[] = [
+    { t: 0, cx: 800, cy: 410, z: 1.45 }, // fokus awal ke Rakha
+    { t: 75, cx: 800, cy: 410, z: 1.45 },
+    { t: 125, cx: 430, cy: 405, z: 2.55 }, // geser & zoom ke Ara (segitiga di hijab)
+    { t: 195, cx: 430, cy: 405, z: 2.55 },
+  ];
+  const cam = camAt(f, keys);
+  const rExpr = f < 40 ? 'neutral' : f < 85 ? 'curious' : 'shock';
+  const glint = f >= 115 ? 0.7 + 0.3 * Math.sin(f * 0.4) : 0;
+
+  return (
+    <Scn fin={5} fout={5} grade="grayscale(100%) contrast(1.08)">
+      <Stage>
+        <CamG cam={cam}>
+          <ClassBGFlashback />
+          <Character name="Ara" x={A4_X} y={A4_Y} pose="sit" lookDir={0} expr="neutral" triangle seed={1} />
+          <Character name="Rakha" x={R4_X} y={R4_Y} pose="sit" lookDir={f >= 25 ? -1 : 0} expr={rExpr} seed={6} />
+          <TableFB x0={300} x1={560} top={585} />
+          <TableFB x0={670} x1={930} top={585} />
+          {glint > 0 && (
+            <text x={474} y={392} fontSize={34 * glint} textAnchor="middle">
+              ✨
+            </text>
+          )}
+        </CamG>
+      </Stage>
+    </Scn>
+  );
+};
+
 /* =============================== SCENE 4 : LUAR UKS (DISKUSI HIPNOTIS) =============================== */
 const DEADPAN: Partial<Record<Name, Expr>> = {
   Syiefa: 'neutral',
@@ -600,7 +572,7 @@ const DEADPAN: Partial<Record<Name, Expr>> = {
   Halwa: 'blush',
 };
 
-const L4: Line[] = [
+const L4_PART1: Line[] = [
   /* 0 */ { who: 'Syiefa', text: 'jadi, hessam tuh kyk dihipnotis', e: { Syiefa: 'worry', Hana: 'shock', Rakha: 'shock', Soraya: 'shock', Halwa: 'shock' } },
   /* 1 */ { who: 'Hana', text: 'Hipnotis???', e: { Hana: 'shock', Syiefa: 'worry', Rakha: 'shock', Soraya: 'shock', Halwa: 'shock' } },
   /* 2 */ { who: 'Soraya', text: 'hah kayak apa itu', e: { Soraya: 'shock', Syiefa: 'worry', Hana: 'shock', Rakha: 'curious', Halwa: 'shock' } },
@@ -614,18 +586,26 @@ const L4: Line[] = [
   /* 10 */ { who: 'Rakha', text: 'semalam waktu mtk tl tuh', e: { Rakha: 'neutral' } },
   /* 11 */ { who: 'Rakha', text: 'aku ada melihat sesuatu hal aneh di hijab ara', e: { Rakha: 'curious', Hana: 'shock', Soraya: 'shock' } },
   /* 12 */ { who: 'Rakha', text: 'sebuah segitiga misterius gitu', e: { Rakha: 'curious', Hana: 'shock', Soraya: 'shock', Syiefa: 'shock', Halwa: 'shock' } },
-  /* 13 */ { who: 'Hana', text: 'oh jangan2...', e: { Hana: 'shock' } },
-  /* 14 */ { who: 'Hana', text: 'alat itu yang ngehipnotis hessam sama hirzi supaya jatuh cinta sama ara???', e: { Hana: 'shock', Rakha: 'curious', Soraya: 'shock', Syiefa: 'shock' } },
-  /* 15 */ { who: 'Rakha', text: 'nah bisa jadi tuh', e: { Rakha: 'neutral' } },
-  /* 16 */ { who: 'Soraya', text: 'kalo bener kenapa cuman hirzi sama hessam? kenapa kam kd rak', e: { Soraya: 'curious', Rakha: 'curious' } },
-  /* 17 */ { who: 'Rakha', text: 'nah aku kd tahu jua', e: { Rakha: 'worry' } },
-  /* 18 */ { who: 'Rakha', text: 'tapi sebelum itu aku handak nemui Azka dulu', e: { Rakha: 'neutral' } },
-  /* 19 */ { who: 'Rakha', text: 'biasanya kalo udah ga masuk akal ini Azka bisa beri penjelasan', e: { Rakha: 'happy' } },
-  /* 20 */ { who: 'Rakha', text: 'yang lebih ga masuk akal lagi', e: { Rakha: 'happy' } },
 ];
-const I4 = 20;
-const T4 = lineStarts(L4, I4, 'tight');
-const D4 = totalLen(L4, I4, 'tight') + 20;
+
+const L4_PART2: Line[] = [
+  /* 0 */ { who: 'Hana', text: 'oh jangan2...', e: { Hana: 'shock', Rakha: 'curious', Soraya: 'shock', Syiefa: 'shock', Halwa: 'shock' } },
+  /* 1 */ { who: 'Hana', text: 'alat itu yang ngehipnotis hessam sama hirzi supaya jatuh cinta sama ara???', e: { Hana: 'shock', Rakha: 'curious', Soraya: 'shock', Syiefa: 'shock' } },
+  /* 2 */ { who: 'Rakha', text: 'nah bisa jadi tuh', e: { Rakha: 'neutral' } },
+  /* 3 */ { who: 'Soraya', text: 'kalo bener kenapa cuman hirzi sama hessam? kenapa kam kd rak', e: { Soraya: 'curious', Rakha: 'curious' } },
+  /* 4 */ { who: 'Rakha', text: 'nah aku kd tahu jua', e: { Rakha: 'worry' } },
+  /* 5 */ { who: 'Rakha', text: 'tapi sebelum itu aku handak nemui Azka dulu', e: { Rakha: 'neutral' } },
+  /* 6 */ { who: 'Rakha', text: 'biasanya kalo udah ga masuk akal ini Azka bisa beri penjelasan', e: { Rakha: 'happy' } },
+  /* 7 */ { who: 'Rakha', text: 'yang lebih ga masuk akal lagi', e: { Rakha: 'happy' } },
+];
+
+const I4_1 = 20;
+const T4_1 = lineStarts(L4_PART1, I4_1, 'tight');
+const D4_1 = totalLen(L4_PART1, I4_1, 'tight') + 8;
+
+const I4_2 = 10;
+const T4_2 = lineStarts(L4_PART2, I4_2, 'tight');
+const D4_2 = totalLen(L4_PART2, I4_2, 'tight') + 20;
 
 const POS4_X: Partial<Record<Name, number>> = {
   Syiefa: 470,
@@ -635,15 +615,15 @@ const POS4_X: Partial<Record<Name, number>> = {
   Halwa: 1540,
 };
 
-const Scene4: React.FC = () => {
-  const { f, within, line, speaker, ex } = useLine(L4, I4, 'tight');
-  const syOut = prog(f, 0, I4);
+const Scene4Part1: React.FC = () => {
+  const { f, within, line, speaker, ex } = useLine(L4_PART1, I4_1, 'tight');
+  const syOut = prog(f, 0, I4_1);
   const syX = lerp(220, 470, eio(syOut));
 
   const camSegs: CamSeg[] = [{ t: 0, fn: () => ({ cx: 880, cy: 415, z: 1.15 }) }];
-  L4.forEach((l, idx) => {
+  L4_PART1.forEach((l, idx) => {
     const px = POS4_X[l.who] ?? 960;
-    camSegs.push({ t: T4[idx], fn: () => ({ cx: cl(px, 620, 1340), cy: 415, z: 1.15 }), blend: 16 });
+    camSegs.push({ t: T4_1[idx], fn: () => ({ cx: cl(px, 620, 1340), cy: 415, z: 1.15 }), blend: 16 });
   });
   const cam = camBlend(f, camSegs, 900);
 
@@ -654,13 +634,45 @@ const Scene4: React.FC = () => {
   };
 
   return (
-    <Scn fin={6} fout={6}>
+    <Scn fin={6} fout={5}>
       <Stage>
         <CamG cam={cam}>
           <OutsideUksBG />
-          <Character name="Syiefa" x={syX} y={GY} walking={f < I4} lookDir={0.8} expr={ex('Syiefa', 'worry')} speaking={speaker === 'Syiefa'} seed={8} />
+          <Character name="Syiefa" x={syX} y={GY} walking={f < I4_1} lookDir={0.8} expr={ex('Syiefa', 'worry')} speaking={speaker === 'Syiefa'} seed={8} />
           <Character name="Hana" x={740} y={GY} lookDir={speaker === 'Syiefa' ? -0.7 : 0.4} expr={ex('Hana', 'shock')} speaking={speaker === 'Hana'} seed={12} />
           <Character name="Rakha" x={1010} y={GY} lookDir={speaker === 'Soraya' || speaker === 'Halwa' ? 0.7 : -0.6} expr={ex('Rakha', 'neutral')} speaking={speaker === 'Rakha'} seed={7} />
+          <Character name="Soraya" x={1280} y={GY} lookDir={-0.7} expr={ex('Soraya', 'shock')} speaking={speaker === 'Soraya'} seed={13} />
+          <Character name="Halwa" x={1540} y={GY} lookDir={-0.8} expr={ex('Halwa', 'shock')} speaking={speaker === 'Halwa'} seed={14} />
+        </CamG>
+      </Stage>
+      <Talk line={line} within={within} cam={cam} pos={pos} />
+    </Scn>
+  );
+};
+
+const Scene4Part2: React.FC = () => {
+  const { f, within, line, speaker, ex } = useLine(L4_PART2, I4_2, 'tight');
+
+  const camSegs: CamSeg[] = [{ t: 0, fn: () => ({ cx: 740, cy: 415, z: 1.15 }) }];
+  L4_PART2.forEach((l, idx) => {
+    const px = POS4_X[l.who] ?? 960;
+    camSegs.push({ t: T4_2[idx], fn: () => ({ cx: cl(px, 620, 1340), cy: 415, z: 1.15 }), blend: 16 });
+  });
+  const cam = camBlend(f, camSegs, 900);
+
+  const pos = (who: Name) => {
+    const x = POS4_X[who] ?? 900;
+    return { x, y: ht(who, x, GY) };
+  };
+
+  return (
+    <Scn fin={5} fout={6}>
+      <Stage>
+        <CamG cam={cam}>
+          <OutsideUksBG />
+          <Character name="Syiefa" x={470} y={GY} lookDir={0.8} expr={ex('Syiefa', 'shock')} speaking={speaker === 'Syiefa'} seed={8} />
+          <Character name="Hana" x={740} y={GY} lookDir={speaker === 'Syiefa' ? -0.7 : 0.4} expr={ex('Hana', 'shock')} speaking={speaker === 'Hana'} seed={12} />
+          <Character name="Rakha" x={1010} y={GY} lookDir={speaker === 'Soraya' || speaker === 'Halwa' ? 0.7 : -0.6} expr={ex('Rakha', 'curious')} speaking={speaker === 'Rakha'} seed={7} />
           <Character name="Soraya" x={1280} y={GY} lookDir={-0.7} expr={ex('Soraya', 'shock')} speaking={speaker === 'Soraya'} seed={13} />
           <Character name="Halwa" x={1540} y={GY} lookDir={-0.8} expr={ex('Halwa', 'shock')} speaking={speaker === 'Halwa'} seed={14} />
         </CamG>
@@ -675,7 +687,6 @@ const LabBG: React.FC = () => (
   <g>
     <rect x={-300} width={1900} height={720} fill="#e6edf2" />
     <rect x={-300} y={0} width={1900} height={85} fill="#64748b" />
-    {/* jendela besar menunjukkan cuaca cerah */}
     {[120, 440].map((wx) => (
       <g key={wx}>
         <rect x={wx} y={130} width={220} height={190} rx={8} fill="#7dd3fc" stroke="#94a3b8" strokeWidth={7} />
@@ -684,7 +695,6 @@ const LabBG: React.FC = () => (
         <line x1={wx + 110} y1={130} x2={wx + 110} y2={320} stroke="#94a3b8" strokeWidth={5} />
       </g>
     ))}
-    {/* lemari alat kimia */}
     <rect x={1020} y={140} width={210} height={330} rx={6} fill="#cbd5e1" stroke="#64748b" strokeWidth={5} />
     {[220, 310, 400].map((sy, r) => (
       <g key={r}>
@@ -694,15 +704,12 @@ const LabBG: React.FC = () => (
         ))}
       </g>
     ))}
-    {/* lantai */}
     <rect x={-300} y={470} width={1900} height={250} fill="#cbd5e1" />
     {[540, 620, 700].map((yy) => (
       <line key={yy} x1={-300} y1={yy} x2={1600} y2={yy} stroke="#94a3b8" strokeWidth={3} />
     ))}
-    {/* meja praktikum + mikroskop */}
     <rect x={680} y={485} width={330} height={20} rx={5} fill="#334155" />
     <rect x={700} y={505} width={290} height={163} fill="#475569" />
-    {/* mikroskop */}
     <g transform="translate(830,485)">
       <rect x={-32} y={-10} width={64} height={10} rx={3} fill="#1e293b" />
       <path d="M12,-10 Q32,-45 8,-78" stroke="#334155" strokeWidth={10} fill="none" strokeLinecap="round" />
@@ -746,7 +753,6 @@ const Scene5: React.FC = () => {
   const rkX = lerp(-120, 520, eio(runP));
   const stopped = f >= I5;
 
-  // kamera terpusat ke Rakha di dialog terakhir agar pas saat cut mendadak ke Scene 6
   const cam = camBlend(f, [
     { t: 0, fn: () => ({ cx: 700, cy: 410, z: 1.15 }) },
     { t: T5[20], fn: () => ({ cx: 530, cy: 405, z: 1.55 }), blend: 12 },
@@ -798,7 +804,7 @@ const L6: Line[] = [
   /* 4 */ { who: 'Azka', text: 'gapapa biar tambah seru', e: { Azka: 'happy', Andre: 'worry', Rifky: 'neutral', Rakha: 'neutral' } },
   /* 5 */ { who: 'Rifky', text: 'oke aku paham, pasti masalahnya besar ya', e: { Rifky: 'curious', Azka: 'worry', Andre: 'curious', Rakha: 'worry' } },
   /* 6 */ { who: 'Azka', text: 'banget, karena semua cowo jomblo pada meratukan ara', e: { Azka: 'angry', Rifky: 'shock', Andre: 'shock', Rakha: 'worry' } },
-  /* 7 */ { who: 'Rifky', text: '', dur: 45, e: { Rifky: 'shock', Andre: 'shock', Azka: 'angry', Rakha: 'worry' } }, // Rifky & Andre kaget
+  /* 7 */ { who: 'Rifky', text: '', dur: 45, e: { Rifky: 'shock', Andre: 'shock', Azka: 'angry', Rakha: 'worry' } },
   /* 8 */ { who: 'Rifky', text: 'waduh gimana yah', e: { Rifky: 'worry', Andre: 'worry', Azka: 'neutral', Rakha: 'neutral' } },
   /* 9 */ { who: 'Rifky', text: 'apa yang harus dilakukan', e: { Rifky: 'curious', Andre: 'worry' } },
   /* 10 */ { who: 'Azka', text: 'atau kita harus ngelawan mereka', e: { Azka: 'angry', Rifky: 'worry', Andre: 'shock' } },
@@ -818,7 +824,6 @@ const L6: Line[] = [
 const T6 = lineStarts(L6, 0, 'tight');
 const D6 = totalLen(L6, 0, 'tight');
 
-// Meja bundar dengan 4 anggota: kamera z=1.22 memuat 3 orang & terpusat ke pembicara aktif
 const POS6_X: Partial<Record<Name, number>> = {
   Rakha: 360,
   Azka: 650,
@@ -851,26 +856,21 @@ const Scene6: React.FC = () => {
           </radialGradient>
         </defs>
         <CamG cam={cam}>
-          {/* ruang gelap ala detektif */}
           <rect x={-400} width={2400} height={720} fill="#0b0d13" />
           <rect x={-400} y={530} width={2400} height={190} fill="#141821" />
-          {/* lampu gantung tunggal di atas tengah */}
           <line x1={795} y1={0} x2={795} y2={115} stroke="#475569" strokeWidth={5} />
           <path d="M745,145 Q795,105 845,145 Z" fill="#334155" stroke="#64748b" strokeWidth={3} />
           <ellipse cx={795} cy={147} rx={22} ry={8} fill="#fef9c3" />
           <polygon points="750,145 840,145 1420,720 170,720" fill="url(#detectiveCone)" />
 
-          {/* 4 anggota duduk mengelilingi meja */}
           <Character name="Rakha" x={360} y={GY} pose="sit" lookDir={0.8} expr={ex('Rakha', 'neutral')} speaking={speaker === 'Rakha'} seed={7} />
           <Character name="Azka" x={650} y={GY} pose="sit" lookDir={speaker === 'Rifky' || speaker === 'Andre' ? 0.6 : -0.5} expr={ex('Azka', 'neutral')} speaking={speaker === 'Azka'} seed={15} />
           <Character name="Andre" x={940} y={GY} pose="sit" lookDir={speaker === 'Rifky' ? 0.6 : -0.6} expr={ex('Andre', 'curious')} speaking={speaker === 'Andre'} seed={16} />
           <Character name="Rifky" x={1230} y={GY} pose="sit" lookDir={-0.8} expr={ex('Rifky', 'curious')} speaking={speaker === 'Rifky'} seed={17} />
 
-          {/* meja bundar cokelat di depan */}
           <ellipse cx={795} cy={535} rx={540} ry={58} fill="#7c4a26" stroke="#4a2a12" strokeWidth={5} />
           <ellipse cx={795} cy={527} rx={525} ry={48} fill="#9a5f34" />
           <rect x={765} y={575} width={60} height={145} fill="#4a2a12" />
-          {/* berkas & foto segitiga di atas meja */}
           <rect x={680} y={512} width={75} height={26} rx={3} transform="rotate(-6 715 525)" fill="#f8fafc" stroke="#cbd5e1" strokeWidth={2} />
           <polygon points="717,517 708,532 726,532" fill="#9ca3af" />
           <rect x={830} y={515} width={80} height={24} rx={3} transform="rotate(8 870 525)" fill="#fef3c7" stroke="#d97706" strokeWidth={1.5} />
@@ -887,7 +887,6 @@ const L7: Line[] = [
   /* 1 */ { who: 'Febri', text: 'hmm apa yah', e: { Febri: 'curious', Niko: 'curious' } },
   /* 2 */ { who: 'Febri', text: 'eee aku mah ga ngerasain apa-apa', e: { Febri: 'happy', Niko: 'curious' } },
 ];
-const T7 = lineStarts(L7, 0, 'tight');
 const D7 = totalLen(L7, 0, 'tight') + 20;
 const CAM7: Cam = { cx: 640, cy: 405, z: 1.15 };
 
@@ -906,30 +905,24 @@ const Scene7: React.FC = () => {
           </radialGradient>
         </defs>
         <CamG cam={CAM7}>
-          {/* langit cerah lorong lantai atas */}
           <rect x={-300} width={1900} height={720} fill="#7dd3fc" />
-          {/* atap bangunan seberang */}
           <polygon points="720,330 1380,330 1440,410 660,410" fill="#dc2626" />
           <rect x={700} y={410} width={700} height={140} fill="#fef3c7" />
-          {/* dinding kelas atas */}
           <rect x={-300} y={0} width={960} height={470} fill="#f5ebe0" />
           <rect x={80} y={120} width={115} height={350} rx={6} fill="#b9835a" stroke="#7c5233" strokeWidth={6} />
           <rect x={260} y={150} width={130} height={150} rx={6} fill="#bae6fd" stroke="#94a3b8" strokeWidth={6} />
           <rect x={450} y={150} width={130} height={150} rx={6} fill="#bae6fd" stroke="#94a3b8" strokeWidth={6} />
           <rect x={-300} y={0} width={1900} height={92} fill="#7c6f64" />
-          {/* tiang & railing koridor atas */}
           <rect x={630} y={92} width={36} height={378} fill="#d6c7b8" stroke="#a89888" strokeWidth={3} />
           <rect x={666} y={395} width={900} height={12} fill="#64748b" />
           {Array.from({ length: 12 }).map((_, i) => (
             <rect key={i} x={690 + i * 70} y={395} width={8} height={75} fill="#64748b" />
           ))}
-          {/* lantai */}
           <rect x={-300} y={470} width={1900} height={250} fill="#e2dcd2" />
           {[540, 620, 700].map((yy) => (
             <line key={yy} x1={-300} y1={yy} x2={1600} y2={yy} stroke="#cbc3b6" strokeWidth={3} />
           ))}
 
-          {/* aura ungu halus di sekitar Niko */}
           <ellipse cx={480} cy={470} rx={125 + Math.sin(f * 0.25) * 12} ry={190} fill="url(#auraNiko)" />
 
           <Character name="Niko" x={480} y={GY} lookDir={0.8} expr={ex('Niko', 'curious')} speaking={speaker === 'Niko'} seed={18} />
@@ -952,7 +945,7 @@ const L8: Line[] = [
   /* 5 */ { who: 'Hafizh', text: 'nih liat, abang berhasil bikin mereka tidak saling bertarung', e: { Hafizh: 'happy', Ara: 'curious' } },
   /* 6 */ { who: 'Hafizh', text: 'walaupun mereka semua suka sama kamu aja', e: { Hafizh: 'happy', Ara: 'worry' } },
   /* 7 */ { who: 'Raihan', text: 'Araaa aku sukaa kamuu plis jawab akuu', e: { Raihan: 'blush', Ara: 'shock' } },
-  /* 8 */ { who: 'Syauqi', text: '', dur: 55, e: { Syauqi: 'happy', Ara: 'worry' } }, // Syauqi melambai
+  /* 8 */ { who: 'Syauqi', text: '', dur: 55, e: { Syauqi: 'happy', Ara: 'worry' } },
   /* 9 */ { who: 'Aril', text: 'Ara-channnn~~~!!!!', big: true, e: { Aril: 'blush', Ara: 'shock' } },
   /* 10 */ { who: 'Aril', text: 'Kawaiiii desuneee~~~!!!!!', big: true, e: { Aril: 'blush', Ara: 'shock' } },
   /* 11 */ { who: 'Hafizh', text: 'keknya kita dirikan sebuah council yang keren', e: { Hafizh: 'happy', Ara: 'worry' } },
@@ -960,7 +953,7 @@ const L8: Line[] = [
   /* 13 */ { who: 'Hafizh', text: 'ARA LOVERS COUNCILLL!!!', big: true, e: { Hafizh: 'happy', Ara: 'shock', Raihan: 'happy', Syauqi: 'happy', Aril: 'happy' } },
   /* 14 */ { who: 'Ara', text: 'plis stop deh..', e: { Ara: 'cry', Hafizh: 'happy' } },
 ];
-const I8 = 75; // 2.5 detik kamera zoom-out dulu memperlihatkan kerumunan, lalu zoom-in dan dialog mulai
+const I8 = 75;
 const T8 = lineStarts(L8, I8, 'tight');
 const D8 = totalLen(L8, I8, 'tight') + 20;
 
@@ -988,11 +981,9 @@ const SunnyAlleyBG: React.FC = () => (
       </linearGradient>
     </defs>
     <rect x={-800} width={2900} height={720} fill="url(#skySunny8)" />
-    {/* matahari & awan cerah */}
     <circle cx={1120} cy={95} r={44} fill="#fde047" />
     <ellipse cx={260} cy={85} rx={75} ry={24} fill="#fff" opacity={0.9} />
     <ellipse cx={740} cy={75} rx={85} ry={26} fill="#fff" opacity={0.9} />
-    {/* bangunan belakang sekolah */}
     <rect x={-800} y={135} width={2900} height={385} fill="#d6d3d1" />
     {Array.from({ length: 12 }).map((_, i) => (
       <rect key={i} x={-700 + i * 220} y={175} width={110} height={120} fill="#93c5fd" stroke="#78716c" strokeWidth={4} />
@@ -1008,13 +999,10 @@ const SunnyAlleyBG: React.FC = () => (
 
 const Throne: React.FC<{ x: number; y: number }> = ({ x, y }) => (
   <g transform={`translate(${x},${y})`}>
-    {/* karpet merah kecil */}
     <polygon points="-130,0 130,0 165,26 -165,26" fill="#b91c1c" stroke="#fbbf24" strokeWidth={3} />
-    {/* sandaran singgasana megah */}
     <path d="M-74,-340 Q0,-410 74,-340 L84,-100 L-84,-100 Z" fill="#991b1b" stroke="#f59e0b" strokeWidth={7} />
     <circle cx={0} cy={-365} r={18} fill="#fbbf24" stroke="#b45309" strokeWidth={3} />
     <polygon points="-24,-365 0,-395 24,-365" fill="#fbbf24" />
-    {/* dudukan & sandaran tangan */}
     <rect x={-82} y={-105} width={164} height={42} rx={10} fill="#b91c1c" stroke="#f59e0b" strokeWidth={5} />
     <rect x={-96} y={-155} width={24} height={95} rx={8} fill="#f59e0b" stroke="#b45309" strokeWidth={3} />
     <rect x={72} y={-155} width={24} height={95} rx={8} fill="#f59e0b" stroke="#b45309" strokeWidth={3} />
@@ -1026,7 +1014,6 @@ const Throne: React.FC<{ x: number; y: number }> = ({ x, y }) => (
 const Scene8: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L8, I8, 'tight');
 
-  // kamera: awal zoom-out memperlihatkan area penuh jomblo, lalu zoom-in saat dialog dimulai
   const cam = camBlend(f, [
     { t: 0, fn: () => ({ cx: 680, cy: 380, z: 0.88 }) },
     { t: I8 - 15, fn: () => ({ cx: 430, cy: 405, z: 1.25 }), blend: 25 },
@@ -1052,13 +1039,11 @@ const Scene8: React.FC = () => {
         <CamG cam={cam}>
           <SunnyAlleyBG />
 
-          {/* kerumunan siluet pria SMA abu-abu hitam yang melompat & mengangkat tangan */}
           {SIMPS.map((s, idx) => {
             const jump = Math.abs(Math.sin(f * 0.22 + s.seed)) * 18;
             return (
               <g key={idx} transform={`translate(0,${-jump})`} style={{ filter: 'brightness(0.45)' }}>
                 <Silhouette x={s.x} y={s.y} s={s.s} girl={false} seed={s.seed} />
-                {/* tangan terangkat menyerukan Ara */}
                 <rect
                   x={s.x - 16 * s.s}
                   y={s.y - 265 * s.s}
@@ -1081,15 +1066,12 @@ const Scene8: React.FC = () => {
             );
           })}
 
-          {/* Tiang + Hirzi terikat di kiri jauh */}
           <rect x={112} y={240} width={26} height={420} rx={4} fill="#6b4226" stroke="#3e2412" strokeWidth={3} />
           <Character name="Hirzi" x={125} y={GY8} expr="angry" armL={-15} armR={15} lookDir={0.8} seed={3} />
-          {/* tali melilit tiang & Hirzi */}
           {[430, 465, 500, 535].map((ry) => (
             <rect key={ry} x={84} y={ry} width={82} height={10} rx={4} fill="#d97706" stroke="#78350f" strokeWidth={2} />
           ))}
 
-          {/* Singgasana megah + Ara (dengan segitiga misterius di hijab) */}
           <Throne x={350} y={GY8} />
           <Character
             name="Ara"
@@ -1103,7 +1085,6 @@ const Scene8: React.FC = () => {
             seed={1}
           />
 
-          {/* Hafizh berdiri di samping Ara */}
           <Character
             name="Hafizh"
             x={540}
@@ -1116,7 +1097,6 @@ const Scene8: React.FC = () => {
             seed={6}
           />
 
-          {/* Raihan, Syauqi, Aril di barisan depan pengagum */}
           <Character name="Raihan" x={820} y={GY8} lookDir={-0.9} expr={ex('Raihan', 'blush')} speaking={speaker === 'Raihan'} seed={10} />
           <Character name="Syauqi" x={1010} y={GY8} lookDir={-0.9} armL={syArmL} expr={ex('Syauqi', 'happy')} seed={4} />
           <Character name="Aril" x={1200} y={GY8} lookDir={-0.9} armL={135} armR={-135} expr={ex('Aril', 'blush')} speaking={speaker === 'Aril'} seed={20} />
@@ -1152,15 +1132,15 @@ const EndCard5: React.FC = () => {
 };
 
 /* =============================== TIMELINE =============================== */
-type K = 'title' | 'b1' | 's1' | 's2' | 's3' | 's4' | 'b2' | 's5' | 's6' | 's7' | 's8' | 'end';
-const order: K[] = ['title', 'b1', 's1', 's2', 's3', 's4', 'b2', 's5', 's6', 's7', 's8', 'end'];
+type K = 's1' | 's2' | 's3' | 's4a' | 'fb' | 's4b' | 'b2' | 's5' | 's6' | 's7' | 's8' | 'end';
+const order: K[] = ['s1', 's2', 's3', 's4a', 'fb', 's4b', 'b2', 's5', 's6', 's7', 's8', 'end'];
 const D: Record<K, number> = {
-  title: sec(4),
-  b1: sec(2), // jeda gelap 2 detik setelah opening
   s1: D1,
   s2: D2,
   s3: D3,
-  s4: D4,
+  s4a: D4_1,
+  fb: D_FB, // flashback hitam putih Rakha melihat segitiga di hijab Ara
+  s4b: D4_2,
   b2: sec(2), // jeda gelap 2 detik sebelum scene 5 (lab)
   s5: D5,
   s6: D6,
@@ -1178,12 +1158,6 @@ export const TOTAL_FRAMES_EP5 = acc;
 
 export const Episode5: React.FC = () => (
   <AbsoluteFill style={{ backgroundColor: '#000', fontFamily: FONT }}>
-    <Sequence from={START.title} durationInFrames={D.title}>
-      <TitleCard5 />
-    </Sequence>
-    <Sequence from={START.b1} durationInFrames={D.b1}>
-      <BlackScene />
-    </Sequence>
     <Sequence from={START.s1} durationInFrames={D.s1}>
       <Scene1 />
     </Sequence>
@@ -1193,8 +1167,14 @@ export const Episode5: React.FC = () => (
     <Sequence from={START.s3} durationInFrames={D.s3}>
       <Scene3 />
     </Sequence>
-    <Sequence from={START.s4} durationInFrames={D.s4}>
-      <Scene4 />
+    <Sequence from={START.s4a} durationInFrames={D.s4a}>
+      <Scene4Part1 />
+    </Sequence>
+    <Sequence from={START.fb} durationInFrames={D.fb}>
+      <AraFlashbackScene />
+    </Sequence>
+    <Sequence from={START.s4b} durationInFrames={D.s4b}>
+      <Scene4Part2 />
     </Sequence>
     <Sequence from={START.b2} durationInFrames={D.b2}>
       <BlackScene />
