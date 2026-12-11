@@ -1,10 +1,12 @@
 import React from 'react';
-import { AbsoluteFill, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import {
-  Bubble,
+  BUBBLE_COLOR,
   CamG,
   Character,
   FONT,
+  POP_SFX,
+  SHOW,
   Silhouette,
   Stage,
   headTop,
@@ -75,30 +77,130 @@ const Scn: React.FC<{ fin?: number; fout?: number; grade?: string; children: Rea
   );
 };
 
+
+const BlackScene: React.FC = () => <AbsoluteFill style={{ backgroundColor: '#000' }} />;
+
+const GY = 668;
+
+// posisi layar kepala pembicara (x, dan y puncak kepala) dari koordinat dunia + kamera
+const bubAt = (cam: Cam, wx: number, wy: number) => ({
+  x: 640 + (wx - cam.cx) * cam.z,
+  headY: 360 + (wy - cam.cy) * cam.z,
+});
+
+// Bubble dengan tata letak pintar: lebar menyesuaikan teks (teks panjang jadi memanjang, bukan menjulang),
+// selalu masuk layar, dan tidak pernah menutupi wajah (kalau tidak muat di atas kepala, dipindah ke samping).
+const Bubble6: React.FC<{
+  who: Name;
+  text: string;
+  x: number;
+  headY: number;
+  within: number;
+  big?: boolean;
+  thought?: boolean;
+  label?: string;
+}> = ({ who, text, x, headY, within, big, thought, label }) => {
+  const { fps } = useVideoConfig();
+  const cf = useCurrentFrame();
+  const pop = spring({ frame: Math.max(0, within), fps, config: { damping: 12, stiffness: 140 } });
+  const fadeOut = interpolate(within, [SHOW - 8, SHOW], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fs = big ? 54 : 36;
+  const textW = text.length * fs * (big ? 0.6 : 0.52);
+  const w = Math.max(230, Math.min(880, textW + 70));
+  const lines = Math.max(1, Math.ceil(textW / (w - 70)));
+  const h = lines * fs * 1.2 + 44;
+  let bx = Math.max(24 + w / 2, Math.min(1256 - w / 2, x));
+  let bottom = headY - 26;
+  if (bottom - h < 40) {
+    bottom = 40 + h;
+    bx = Math.max(24 + w / 2, Math.min(1256 - w / 2, x < 640 ? x + w / 2 + 90 : x - w / 2 - 90));
+  }
+  const tail = Math.max(34, Math.min(w - 34, w / 2 + (x - bx)));
+  const color = big ? '#dc2626' : BUBBLE_COLOR[who] || '#fff';
+  const jitter = big ? Math.sin(within * 1.7) * 1.2 : 0;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: bx,
+        top: bottom,
+        width: w,
+        boxSizing: 'border-box',
+        transform: `translate(-50%,-100%) rotate(${jitter}deg) scale(${0.6 + 0.4 * pop})`,
+        transformOrigin: `${tail}px 100%`,
+        opacity: Math.min(1, pop * 1.5) * fadeOut,
+        background: thought ? '#f5f3ff' : '#fff',
+        border: `5px ${thought ? 'dashed' : 'solid'} ${color}`,
+        borderRadius: 28,
+        padding: '22px 28px 18px',
+        fontSize: fs,
+        fontWeight: big ? 900 : 800,
+        fontStyle: thought ? 'italic' : 'normal',
+        lineHeight: 1.2,
+        color: big ? '#b91c1c' : thought ? '#4c1d95' : '#1f2937',
+        textAlign: 'center',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+        fontFamily: FONT,
+      }}
+    >
+      {POP_SFX && (
+        <Sequence from={cf - within} durationInFrames={sec(1.5)} layout="none">
+          <Audio src={staticFile('sfx/pop-message.mp3')} volume={0.8} />
+        </Sequence>
+      )}
+      <div
+        style={{
+          position: 'absolute',
+          top: -20,
+          left: 20,
+          background: BUBBLE_COLOR[who] || '#fff',
+          color: '#1f2937',
+          fontSize: 22,
+          fontWeight: 800,
+          padding: '2px 16px',
+          borderRadius: 14,
+        }}
+      >
+        {label ?? who}
+      </div>
+      {text}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: -17,
+          left: tail - 14,
+          width: 28,
+          height: 28,
+          background: thought ? '#f5f3ff' : '#fff',
+          borderRight: `5px solid ${color}`,
+          borderBottom: `5px solid ${color}`,
+          transform: 'rotate(45deg)',
+        }}
+      />
+    </div>
+  );
+};
+
 const Talk: React.FC<{
   line?: Line;
   within: number;
   cam: Cam;
   pos: (who: Name) => { x: number; y: number };
 }> = ({ line, within, cam, pos }) => {
-  if (!line) return null;
+  if (!line || !line.text) return null;
   const p = pos(line.who);
   return (
-    <Bubble
+    <Bubble6
       who={line.who}
       label={line.label}
       text={line.text}
       within={within}
       big={line.big}
       thought={line.thought}
-      {...bub(cam, p.x, p.y)}
+      {...bubAt(cam, p.x, p.y)}
     />
   );
 };
-
-const BlackScene: React.FC = () => <AbsoluteFill style={{ backgroundColor: '#000' }} />;
-
-const GY = 668;
 
 // kamera mengikuti pembicara: satu "segmen" per baris dialog (x = posisi pembicara, undefined = kamera tetap)
 const followSegs = (
@@ -280,42 +382,53 @@ const ClassBG6: React.FC = () => (
 );
 
 const L1: Line[] = [
-  { who: 'Hasan', text: 'guys', e: { Hasan: 'curious', Nayla: 'neutral', Lucy: 'neutral' } },
-  { who: 'Hasan', text: 'ga beres ini', e: { Hasan: 'worry', Nayla: 'curious', Lucy: 'curious' } },
+  { who: 'Hasan', text: 'ges', e: { Hasan: 'shock', Nayla: 'neutral', Lucy: 'neutral' } },
+  { who: 'Hasan', text: 'ga beres ini', e: { Hasan: 'worry', Nayla: 'neutral', Lucy: 'neutral' } },
+  { who: 'Lucy', text: 'hah ada apa san?', e: { Lucy: 'worry', Hasan: 'worry', Nayla: 'curious' } },
 ];
-const I1 = 150; // 5 detik ngobrol (tanpa dialog, mulut bergerak)
+const CHAT1 = 150; // 5 detik ngobrol (tanpa dialog, mulut bergerak)
+const GO1 = 210; // Hasan terdiam menghadap jendela 2 detik (150-210), lalu berjalan mendekati jendela (210-270)
+const SHOCK1 = 270; // ekspresi kaget 2 detik (270-330), baru bicara
+const I1 = 330;
 const T1 = lineStarts(L1, I1, 'tight');
-const D1 = totalLen(L1, I1, 'tight') + 120; // Nayla & Lucy menghampiri lalu ikut melihat jendela
+const WALK1 = T1[2] + 45; // Nayla & Lucy mendekati jendela saat Lucy bertanya
+const D1 = WALK1 + 120;
+const HS = 0.86; // ukuran Hasan dikecilkan sedikit
+const HX0 = 770;
+const HX1 = 950;
 
 const Scene1: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L1, I1, 'tight');
-  const WALK0 = T1[1] + 90;
-  const walk = eio(prog(f, WALK0, WALK0 + 60));
-  const moving = f >= WALK0 && f < WALK0 + 60;
-  const nx = lerp(330, 470, walk);
-  const lx = lerp(520, 620, walk);
-  const chatting = f < I1 - 15;
-  const nS = chatting && f % 100 < 55;
-  const lS = chatting && (f + 50) % 100 < 55;
-  const hS = f < I1 - 40 && (f + 25) % 100 < 45;
+  const hx = lerp(HX0, HX1, eio(prog(f, GO1, GO1 + 60)));
+  const hWalk = f >= GO1 && f < GO1 + 60;
+  const w = eio(prog(f, WALK1, WALK1 + 60));
+  const nWalk = f >= WALK1 && f < WALK1 + 60;
+  const nx = lerp(330, 690, w);
+  const lx = lerp(520, 820, w);
+  const early = f < CHAT1;
+  const nS = f < CHAT1 - 15 && f % 100 < 55;
+  const lS = (f < CHAT1 - 15 && (f + 50) % 100 < 55) || speaker === 'Lucy';
+  const hS = (f < CHAT1 - 40 && (f + 25) % 100 < 45) || speaker === 'Hasan';
+  const hExpr = f < CHAT1 ? 'happy' : f < SHOCK1 ? 'neutral' : f < I1 ? 'shock' : ex('Hasan', 'worry');
   const cam = camBlend(
     f,
     [
       { t: 0, fn: () => ({ cx: 560, cy: 410, z: 1.15 }) },
-      { t: I1 - 20, fn: () => ({ cx: 800, cy: 400, z: 1.4 }), blend: 25 },
-      { t: WALK0, fn: () => ({ cx: 700, cy: 410, z: 1.2 }), blend: 30 },
+      { t: GO1, fn: () => ({ cx: 800, cy: 400, z: 1.2 }), blend: 40 },
+      { t: WALK1, fn: () => ({ cx: 800, cy: 400, z: 1.2 }), blend: 40 },
     ],
     0,
   );
-  const pos = (who: Name) => ({ x: 770, y: ht(who, 770, GY) });
+  const pos = (who: Name) =>
+    who === 'Lucy' ? { x: lx, y: ht('Lucy', lx, GY) } : { x: hx, y: ht('Hasan', hx, GY, HS) };
   return (
     <Scn fin={6} fout={0}>
       <Stage>
         <CamG cam={cam}>
           <ClassBG6 />
-          <Character name="Nayla" x={nx} y={GY} walking={moving} lookDir={chatting ? 0.4 : 0.9} expr={ex('Nayla', chatting ? 'happy' : 'neutral')} speaking={nS} seed={2} />
-          <Character name="Lucy" x={lx} y={GY} walking={moving} lookDir={chatting ? -0.4 : 0.9} expr={ex('Lucy', chatting ? 'happy' : 'neutral')} speaking={lS} seed={4} />
-          <Character name="Hasan" x={770} y={GY} lookDir={chatting ? -0.6 : 0.9} expr={ex('Hasan', chatting ? 'happy' : 'neutral')} speaking={hS || speaker === 'Hasan'} seed={5} />
+          <Character name="Nayla" x={nx} y={GY} walking={nWalk} lookDir={early ? 0.4 : 0.9} expr={f < CHAT1 ? 'happy' : f < I1 ? 'neutral' : ex('Nayla', 'neutral')} speaking={nS} seed={2} />
+          <Character name="Lucy" x={lx} y={GY} walking={nWalk} lookDir={early ? -0.4 : 0.9} expr={f < CHAT1 ? 'happy' : f < I1 ? 'neutral' : ex('Lucy', 'neutral')} speaking={lS} seed={4} />
+          <Character name="Hasan" x={hx} y={GY} mul={HS} walking={hWalk} lookDir={early ? -0.6 : 0.9} expr={hExpr} speaking={hS} seed={5} />
         </CamG>
       </Stage>
       <Talk line={line} within={within} cam={cam} pos={pos} />
@@ -457,7 +570,7 @@ const MarchBG: React.FC<{ scroll: number }> = ({ scroll }) => {
 const D2 = sec(5);
 const Scene2: React.FC = () => {
   const f = useCurrentFrame();
-  const p = eio(prog(f, 10, 85));
+  const p = eio(prog(f, 20, 95));
   const cam = clampCam({ cx: lerp(450, 640, p), cy: lerp(205, 360, p), z: lerp(1.9, 1.0, p) }, 0);
   const shift = f * MARCH_V;
   return (
@@ -479,9 +592,10 @@ const Scene2: React.FC = () => {
           <rect x={330} y={90} width={230} height={198} fill="#fde68a" stroke="#8b6b4a" strokeWidth={12} />
           <g clipPath="url(#win2)">
             <rect x={338} y={98} width={214} height={182} fill="#fef3c7" />
-            <Character name="Nayla" x={385} y={282} mul={0.4} lookDir={0.6} expr="shock" seed={2} />
-            <Character name="Lucy" x={515} y={282} mul={0.4} lookDir={-0.6} expr="shock" seed={4} />
-            <Character name="Hasan" x={450} y={284} mul={0.36} lookDir={0} expr="worry" seed={5} />
+            {/* kaki mereka ada di bawah ambang jendela, jadi hanya badan atas yang terlihat (sisanya tertutup dinding) */}
+            <Character name="Nayla" x={388} y={385} mul={0.74} lookDir={0} expr="shock" seed={2} />
+            <Character name="Lucy" x={512} y={385} mul={0.74} lookDir={0} expr="shock" seed={4} />
+            <Character name="Hasan" x={450} y={392} mul={0.56} lookDir={0} expr="worry" seed={5} />
           </g>
           <rect x={320} y={288} width={250} height={14} rx={4} fill="#a8896a" />
           {/* halaman sekolah */}
@@ -507,7 +621,7 @@ const Scene2: React.FC = () => {
 const D3 = sec(3) + 12;
 const Scene3: React.FC = () => {
   const f = useCurrentFrame();
-  const cam = clampCam({ cx: 740, cy: 430, z: lerp(1.25, 1.4, prog(f, 0, D3)) }, 700);
+  const cam = clampCam({ cx: 740, cy: 380, z: lerp(1.15, 1.25, prog(f, 0, D3)) }, 700);
   const scroll = 60 + f * MARCH_V;
   return (
     <Scn fin={0} fout={0}>
@@ -522,13 +636,13 @@ const Scene3: React.FC = () => {
           <Character name="Aril" x={960} y={GY} walking armL={135} armR={-135} lookDir={-0.2} expr="happy" speaking seed={20} />
         </CamG>
       </Stage>
-      <Bubble
+      <Bubble6
         who="Raihan"
         label="Syauqi • Raihan • Aril"
         text="ARA DIHATI KAMI!!!"
         big
         within={f}
-        {...bub(cam, 740, ht('Raihan', 740, GY))}
+        {...bubAt(cam, 740, ht('Raihan', 740, GY))}
       />
     </Scn>
   );
@@ -550,7 +664,7 @@ const D4 = totalLen(L4, I4, 'tight');
 const TH4 = { x: 650, y: 640, s: 0.85 };
 const Scene4: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L4, I4, 'tight');
-  const cam = clampCam({ cx: 600, cy: 380, z: 1.25 }, 700);
+  const cam = clampCam({ cx: 600, cy: 330, z: 1.15 }, 700);
   const leave = f >= T4[6];
   const hx = leave ? 330 - 4.5 * Math.max(0, f - T4[6] - 12) : 330;
   const scroll = 200 + f * MARCH_V;
@@ -613,7 +727,7 @@ const Scene5: React.FC = () => {
   const ax = lerp(560, 700, out) - 190 * back;
   const look = lerp(-0.3, 1, prog(f, 30, 90));
   const cam: Cam = { cx: 700, cy: 400, z: 1.4 };
-  const dist = f * 1.0;
+  const dist = 0; // latar (jendela) diam, hanya siluet rombongan yang bergerak
   return (
     <Scn fin={0} fout={0}>
       <Stage>
@@ -644,7 +758,7 @@ const Scene5: React.FC = () => {
 const L6: Line[] = [
   /* 0 */ { who: 'Andre', text: 'serius nih aku nyamar jadi fans ara', thought: true, e: { Andre: 'worry' } },
   /* 1 */ { who: 'Andre', text: 'harusnya aku perlu partner sih..', e: { Andre: 'curious' } },
-  /* 2 */ { who: 'Yusuf', text: '', dur: 75, e: { Andre: 'curious' } }, // siluet hitam Yusuf mendatangi
+  /* 2 */ { who: 'Yusuf', text: '', dur: 110, e: { Andre: 'curious' } }, // siluet hitam Yusuf mendatangi
   /* 3 */ { who: 'Yusuf', label: '?', text: 'Andre, aku bisa bantu.', e: { Andre: 'shock' } },
   /* 4 */ { who: 'Andre', text: 'loh...', e: { Andre: 'shock' } },
   /* 5 */ { who: 'Yusuf', text: '', dur: 45, e: { Andre: 'shock' } }, // siluet menghilang
@@ -663,7 +777,7 @@ const L6: Line[] = [
   /* 18 */ { who: 'Yusuf', text: 'aku tau..', e: { Yusuf: 'sinis', Andre: 'curious' } },
   /* 19 */ { who: 'Yusuf', text: 'lepasin saja dia.', e: { Yusuf: 'sinis', Andre: 'shock' } },
 ];
-const I6 = 30;
+const I6 = 75; // Andre mundur 2 detik (fokus mundur), berhenti, baru bicara
 const T6 = lineStarts(L6, I6, 'tight');
 const D6 = totalLen(L6, I6, 'tight') + 15;
 
@@ -693,21 +807,28 @@ const DarkGapBG: React.FC = () => (
 
 const Scene6: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L6, I6, 'tight');
-  // Andre mundur perlahan dengan wajah menghadap kiri
-  const ax = lerp(520, 650, prog(f, 0, T6[3]));
-  const backing = f < T6[3];
+  // Andre mundur perlahan (wajah menghadap kiri) selama 2 detik, lalu berhenti
+  const BACK = 60;
+  const ax = lerp(400, 560, eio(prog(f, 0, BACK)));
+  const backing = f < BACK;
+  // setelah Yusuf mendekat, wajah Andre menghadap Yusuf
+  const faceYusuf = f >= T6[2] + 60;
   // siluet hitam Yusuf mendatangi, lalu menghilang, lalu Yusuf muncul biasa
-  const silX = lerp(1560, 1040, prog(f, T6[2], T6[2] + 75));
+  const YX = 860;
+  const silX = lerp(1330, YX, prog(f, T6[2], T6[2] + 110));
   const silOn = f >= T6[2] && f < T6[5] + 20;
   const silOpacity = f < T6[5] ? 1 : 1 - prog(f, T6[5], T6[5] + 20);
   const yusufOn = f >= T6[6] - 6;
-  const yx = 1040;
   const cam = camBlend(
     f,
-    followSegs(L6, T6, (who) => (who === 'Andre' ? 780 : 900), { cx: 840, cy: 400, z: 1.15 }, 1.2, 405, 24),
+    [
+      { t: 0, fn: (ff) => ({ cx: lerp(470, 620, eio(prog(ff, 0, BACK))), cy: 380, z: 1.3 }) }, // fokus ke Andre yang mundur
+      { t: BACK, fn: () => ({ cx: 620, cy: 380, z: 1.3 }) },
+      { t: T6[2], fn: () => ({ cx: 710, cy: 350, z: 1.1 }), blend: 40 }, // melebar, Yusuf di tengah ruang luas
+    ],
     0,
   );
-  const pos = (who: Name) => (who === 'Andre' ? { x: ax, y: ht('Andre', ax, GY) } : { x: yx, y: ht('Yusuf', yx, GY) });
+  const pos = (who: Name) => (who === 'Andre' ? { x: ax, y: ht('Andre', ax, GY) } : { x: YX, y: ht('Yusuf', YX, GY) });
   return (
     <Scn fin={0} fout={0}>
       <Stage>
@@ -718,18 +839,18 @@ const Scene6: React.FC = () => {
             x={ax}
             y={GY}
             walking={backing}
-            lookDir={-1}
+            lookDir={faceYusuf ? 0.9 : -1}
             expr={ex('Andre', 'worry')}
             speaking={speaker === 'Andre' && !line?.thought}
             seed={9}
           />
           {silOn && (
             <g style={{ filter: 'brightness(0) drop-shadow(0 0 4px rgba(147,197,253,0.7))', opacity: silOpacity }}>
-              <Character name="Yusuf" x={silX} y={GY} walking={f < T6[2] + 75} lookDir={-1} expr="neutral" seed={7} />
+              <Character name="Yusuf" x={silX} y={GY} walking={f < T6[2] + 110} lookDir={-1} expr="neutral" seed={7} />
             </g>
           )}
           {yusufOn && (
-            <Character name="Yusuf" x={yx} y={GY} lookDir={-0.8} expr={ex('Yusuf', 'neutral')} speaking={speaker === 'Yusuf'} seed={7} />
+            <Character name="Yusuf" x={YX} y={GY} lookDir={-0.9} expr={ex('Yusuf', 'neutral')} speaking={speaker === 'Yusuf'} seed={7} />
           )}
           {/* makin ke kanan makin gelap */}
           <rect x={-600} y={-50} width={2800} height={820} fill="url(#slitFall6)" />
@@ -798,7 +919,7 @@ const WarehouseBG: React.FC = () => {
 
 const Scene7: React.FC = () => {
   const { f, within, line, speaker, ex, idx } = useLine(L7, I7, 'tight');
-  const cam: Cam = { cx: 640, cy: 430, z: lerp(1.35, 1.5, prog(f, 0, D7)) };
+  const cam: Cam = { cx: 640, cy: 340, z: lerp(1.2, 1.3, prog(f, 0, D7)) };
   const pos = () => ({ x: 640, y: ht('Hirzi', 640, GY) });
   return (
     <Scn fin={0} fout={0}>
@@ -857,8 +978,8 @@ const Scene8: React.FC = () => {
   const cam = camBlend(
     f,
     [
-      { t: 0, fn: () => ({ cx: 560, cy: 420, z: 1.3 }) },
-      { t: 40, fn: () => ({ cx: 780, cy: 420, z: 1.12 }), blend: 70 },
+      { t: 0, fn: () => ({ cx: 560, cy: 400, z: 1.3 }) },
+      { t: 40, fn: () => ({ cx: 780, cy: 380, z: 1.12 }), blend: 70 },
     ],
     700,
   );
@@ -921,7 +1042,7 @@ const HallWall: React.FC<{ sc: number }> = ({ sc }) => {
 
 const Scene9: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L9, I9, 'tight');
-  const cam: Cam = { cx: 640, cy: 430, z: 1.5 };
+  const cam: Cam = { cx: 640, cy: 370, z: 1.15 };
   const pos = () => ({ x: 640, y: ht('Halwa', 640, GY) });
   return (
     <Scn fin={0} fout={0}>
@@ -956,7 +1077,7 @@ const Scene10: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L10, I10, 'tight');
   const cam = camBlend(
     f,
-    followSegs(L10, T10, (who) => (who === 'Soraya' ? 640 : who === 'Rakha' ? 780 : 900), { cx: 780, cy: 420, z: 1.15 }, 1.25, 420, 20),
+    followSegs(L10, T10, (who) => (who === 'Soraya' ? 640 : who === 'Rakha' ? 780 : 900), { cx: 780, cy: 380, z: 1.15 }, 1.2, 380, 20),
     700,
   );
   const pos = (who: Name) => {
@@ -1038,7 +1159,7 @@ const L11: Line[] = [
 const I11 = 60; // jalan 2 detik dulu baru dialog
 const T11 = lineStarts(L11, I11, 'tight');
 const D11 = totalLen(L11, I11, 'tight') + 15;
-const CV = { KaArif: 520, Hana: 800, Reza: 1010, Udil: 880 };
+const CV = { KaArif: 520, Hana: 800, Reza: 1010, Udil: 1075 }; // Udil muncul di belakang Reza
 
 const Scene11: React.FC = () => {
   const { f, within, line, speaker, ex } = useLine(L11, I11, 'tight');
@@ -1053,10 +1174,10 @@ const Scene11: React.FC = () => {
   const cam = camBlend(
     f,
     [
-      { t: 0, fn: () => ({ cx: 900, cy: 430, z: 1.35 }) },
-      { t: T11[1], fn: () => ({ cx: 520 + drift, cy: 430, z: 1.4 }), blend: 45 }, // pelan ke Ka Arif
-      { t: T11[2], fn: () => ({ cx: 870, cy: 440, z: 1.5 }), blend: 0 }, // tiba-tiba fokus ke Udil
-      { t: T11[3], fn: () => ({ cx: 760, cy: 420, z: 1.0 }), blend: 40 }, // zoom out: berempat terlihat
+      { t: 0, fn: () => ({ cx: 900, cy: 370, z: 1.25 }) },
+      { t: T11[1], fn: () => ({ cx: 520 + drift, cy: 370, z: 1.3 }), blend: 45 }, // pelan ke Ka Arif
+      { t: T11[2], fn: () => ({ cx: 1060, cy: 372, z: 1.4 }), blend: 0 }, // tiba-tiba fokus ke Udil (di belakang Reza)
+      { t: T11[3], fn: () => ({ cx: 760, cy: 360, z: 1.0 }), blend: 40 }, // zoom out: berempat terlihat
     ],
     700,
   );
@@ -1070,12 +1191,12 @@ const Scene11: React.FC = () => {
         <CamG cam={cam}>
           <CaveBG scroll={scroll} f={f} />
           <Character name="KaArif" x={CV.KaArif} y={GY} walking={wK} lookDir={-1} expr={ex('KaArif', 'neutral')} speaking={speaker === 'KaArif'} seed={21} />
+          <Character name="Hana" x={CV.Hana + drift} y={GY} walking={wO} lookDir={-1} expr={ex('Hana', 'curious')} speaking={speaker === 'Hana'} seed={12} />
           {udilOn && (
             <g transform={`translate(${CV.Udil + drift},${GY - 6}) scale(${pop})`}>
               <Character name="Udil" x={0} y={0} walking={wO} lookDir={-1} expr={ex('Udil', 'happy')} speaking={speaker === 'Udil'} seed={2} />
             </g>
           )}
-          <Character name="Hana" x={CV.Hana + drift} y={GY} walking={wO} lookDir={-1} expr={ex('Hana', 'curious')} speaking={speaker === 'Hana'} seed={12} />
           <Character name="Reza" x={CV.Reza + drift} y={GY} walking={wO} lookDir={-1} expr={ex('Reza', 'neutral')} speaking={speaker === 'Reza'} seed={15} />
         </CamG>
         <rect width={1280} height={720} fill="#0b1a3d" opacity={0.18} />
