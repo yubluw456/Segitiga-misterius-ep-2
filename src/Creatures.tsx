@@ -204,6 +204,339 @@ export const PinkMonster: React.FC<{
 };
 
 /* =====================================================================
+   MONSTER PINK V2  (mengikuti gambar referensi)
+   - lebih tinggi & kurus dari V1, TULANG terlihat (tengkorak, tulang selangka, tulang rusuk,
+     tulang belakang berongga, panggul), berambut panjang menjuntai
+   - tengkorak bermata merah menyala, rahang menganga, kepala sesekali tersentak (creepy)
+   - sepasang lengan bilah berbentuk "M" + sepasang cakar di panggul
+   Titik (x, y) = tanah di bawah tengah badan.
+   ===================================================================== */
+const BONE = '#efe8d6';
+const BONE_D = '#8a826e';
+const VERT = '#fbe3e0';
+const VERT_D = '#c79b9b';
+const LIMB = '#a96f84';
+const LIMB_D = '#6e3f52';
+const PELVIS = '#a88b88';
+
+// (desain dalam kanvas 660 x 1130, sumbu badan di x=330, tanah di y=1112)
+const V2_ARM_BLADE = 'M55,565 L100,742 L134,834 L110,884 L92,1004 L84,1110 L62,1090 L50,960 L48,742 Z';
+const V2_ARM_STRUT = 'M196,486 L216,492 L158,822 L136,842 L118,816 Z';
+const V2_LEG_CLAW = 'M212,898 C250,930 254,990 246,1012 L236,1034 C226,1064 202,1092 182,1094 C186,1040 190,960 212,898 Z';
+
+export const PinkMonsterV2: React.FC<{
+  x: number;
+  y: number;
+  scale?: number;
+  lookX?: number; // -1 kiri .. 1 kanan (cahaya mata)
+  lookY?: number;
+  headTilt?: number; // derajat
+  jawOpen?: number; // 0..1 (rahang menganga)
+  armLift?: number; // derajat, mengangkat/menyerang dengan lengan bilah
+  walk?: boolean;
+  seed?: number;
+}> = ({ x, y, scale = 0.6, lookX = 0, lookY = 0, headTilt = 0, jawOpen = 0.18, armLift = 0, walk = false, seed = 0 }) => {
+  const f = useCurrentFrame();
+  const breathe = Math.sin(f * 0.06 + seed) * 2.2;
+  // sesekali kepala tersentak
+  const phase = (f + seed * 23) % 150;
+  const twitch = phase < 6 ? Math.sin(phase * 2.6) * 7 : 0;
+  const flick = phase < 3 ? 1 : 0;
+  const glow = 0.7 + 0.3 * Math.sin(f * 0.22 + seed);
+  const bob = walk ? Math.sin(f * 0.35 + seed) * 5 : 0;
+  const armSway = Math.sin(f * 0.05 + seed) * 2.2;
+
+  // ---------- rambut: helai panjang menjuntai, bergoyang pelan ----------
+  const strand = (i: number, back: boolean) => {
+    const t = i / 17;
+    const x0 = -34 + t * 68;
+    const y0 = -92 + Math.abs(x0) * 0.16;
+    const len = (back ? 150 : 118) + ((i * 37) % 46);
+    const sw = Math.sin(f * 0.045 + i * 0.7 + seed) * (6 + (i % 4) * 2);
+    const out = x0 * (back ? 1.9 : 1.45) + sw;
+    return (
+      <path
+        key={(back ? 'b' : 'f') + i}
+        d={`M${x0},${y0} C${x0 * 1.15 + sw * 0.4},${y0 + len * 0.35} ${out},${y0 + len * 0.55} ${out + sw * 0.5},${y0 + len}`}
+        stroke="#0b0b0b"
+        strokeWidth={back ? 2.2 : 1.6}
+        fill="none"
+        strokeLinecap="round"
+        opacity={back ? 0.9 : 0.95}
+      />
+    );
+  };
+  // beberapa helai menjulur ke atas lalu melengkung (seperti di referensi)
+  const crownStrand = (i: number) => {
+    const x0 = -22 + i * 11;
+    const sw = Math.sin(f * 0.06 + i + seed) * 4;
+    return (
+      <path
+        key={'c' + i}
+        d={`M${x0},-96 C${x0 + 6 + sw},-118 ${x0 - 10 + sw},-128 ${x0 + 14 + sw},-136`}
+        stroke="#0b0b0b"
+        strokeWidth={1.5}
+        fill="none"
+        strokeLinecap="round"
+      />
+    );
+  };
+
+  // ---------- tengkorak ----------
+  const px = lookX * 3;
+  const py = lookY * 3;
+  const jaw = jawOpen * 26;
+  const skull = (
+    <g transform={`rotate(${headTilt + twitch + Math.sin(f * 0.05 + seed) * 2.2})`}>
+      {Array.from({ length: 18 }).map((_, i) => strand(i, true))}
+      {/* tengkorak */}
+      <ellipse cx={0} cy={-60} rx={41} ry={45} fill={BONE} stroke={BONE_D} strokeWidth={2} />
+      <path d="M-26,-30 Q-40,-50 -34,-72" stroke="#d6cdb6" strokeWidth={5} fill="none" opacity={0.6} />
+      <path d="M-12,-98 Q-2,-106 8,-100" stroke="#cfc5ac" strokeWidth={2.5} fill="none" />
+      {/* rongga mata */}
+      {[-1, 1].map((s) => (
+        <g key={s}>
+          <ellipse cx={s * 16} cy={-56} rx={11} ry={14} fill="#050505" />
+          <circle cx={s * 16 + px} cy={-54 + py} r={3.6} fill="#ff2d3d" opacity={glow} />
+          <circle cx={s * 16 + px} cy={-54 + py} r={9} fill="#ff2d3d" opacity={0.18 * glow} />
+        </g>
+      ))}
+      {/* rongga hidung */}
+      <path d="M0,-44 L-5,-31 L5,-31 Z" fill="#050505" />
+      {/* gigi atas */}
+      <rect x={-22} y={-27} width={44} height={8} rx={2} fill="#f6f0df" stroke={BONE_D} strokeWidth={1.2} />
+      {[-15, -7, 1, 9, 17].map((tx) => (
+        <line key={tx} x1={tx} y1={-27} x2={tx} y2={-19} stroke={BONE_D} strokeWidth={1.2} />
+      ))}
+      {/* rahang bawah (menganga) */}
+      <g transform={`translate(0,${jaw * 0.5}) rotate(${jawOpen * 6} 0 -22)`}>
+        <path d={`M-27,-22 L-23,${-2 + jaw} Q0,${10 + jaw} 23,${-2 + jaw} L27,-22 Z`} fill={BONE} stroke={BONE_D} strokeWidth={2} />
+        {[-15, -7, 1, 9, 17].map((tx) => (
+          <polygon key={tx} points={`${tx - 3},-22 ${tx + 3},-22 ${tx},${-12 + jaw * 0.2}`} fill="#f6f0df" stroke={BONE_D} strokeWidth={0.8} />
+        ))}
+        <path d={`M-18,-22 L-14,${jaw - 4} L14,${jaw - 4} L18,-22 Z`} fill="#1a0508" opacity={0.85} />
+      </g>
+      {Array.from({ length: 18 }).map((_, i) => strand(i, false))}
+      {[0, 1, 2, 3, 4].map(crownStrand)}
+      {flick > 0 && <ellipse cx={0} cy={-56} rx={50} ry={52} fill="#ff2d3d" opacity={0.12} />}
+    </g>
+  );
+
+  // ---------- leher: 3 ruas tulang belakang yang menyambung ----------
+  const NECK = [
+    { h: 48, wb: 72, wt: 58 },
+    { h: 42, wb: 58, wt: 46 },
+    { h: 36, wb: 46, wt: 36 },
+  ];
+  const nang = NECK.map((_, i) => Math.sin(f * 0.05 + i * 0.9 + seed) * 2.6 + headTilt / 6);
+  const neck = (i: number): React.ReactNode => {
+    if (i >= NECK.length) return skull;
+    const s = NECK[i];
+    return (
+      <g transform={`rotate(${nang[i]})`}>
+        <polygon
+          points={`${-s.wb / 2},0 ${s.wb / 2},0 ${s.wt / 2},${-s.h} ${-s.wt / 2},${-s.h}`}
+          fill={VERT}
+          stroke={VERT_D}
+          strokeWidth={2}
+        />
+        <line x1={-s.wb / 2 + 8} y1={-s.h * 0.5} x2={s.wb / 2 - 8} y2={-s.h * 0.5} stroke={VERT_D} strokeWidth={1.2} opacity={0.6} />
+        <g transform={`translate(0,${-s.h})`}>{neck(i + 1)}</g>
+      </g>
+    );
+  };
+
+  // ---------- tulang rusuk ----------
+  const ribs = Array.from({ length: 7 }).map((_, i) => {
+    const ry = 502 + i * 33;
+    const w = 98 - Math.abs(i - 2) * 6 - (i > 4 ? (i - 4) * 12 : 0);
+    return (
+      <g key={i}>
+        {[-1, 1].map((s) => (
+          <path
+            key={s}
+            d={`M${330 + s * 6},${ry} Q${330 + s * w},${ry - 22} ${330 + s * (w + 6)},${ry + 22} Q${330 + s * (w - 2)},${ry + 52} ${330 + s * 44},${ry + 56}`}
+            stroke={BONE}
+            strokeWidth={9}
+            fill="none"
+            strokeLinecap="round"
+          />
+        ))}
+        {[-1, 1].map((s) => (
+          <path
+            key={'o' + s}
+            d={`M${330 + s * 6},${ry} Q${330 + s * w},${ry - 22} ${330 + s * (w + 6)},${ry + 22} Q${330 + s * (w - 2)},${ry + 52} ${330 + s * 44},${ry + 56}`}
+            stroke={BONE_D}
+            strokeWidth={1.4}
+            fill="none"
+            strokeLinecap="round"
+            opacity={0.8}
+          />
+        ))}
+      </g>
+    );
+  });
+
+  return (
+    <g transform={`translate(${x},${y + bob}) scale(${scale}) translate(-330,-1112)`}>
+      <ellipse cx={330} cy={1114} rx={300} ry={20} fill="#000" opacity={0.22} />
+
+      {/* cakar kaki di panggul */}
+      {[0, 1].map((m) => (
+        <g key={m} transform={m ? 'translate(660,0) scale(-1,1)' : undefined}>
+          <g transform={`translate(0,${walk ? Math.sin(f * 0.35 + seed + m * 3) * 6 : 0})`}>
+            <path d={V2_LEG_CLAW} fill={LIMB} stroke={LIMB_D} strokeWidth={2} />
+          </g>
+        </g>
+      ))}
+
+      {/* lengan bilah berbentuk "M" yang menopang badan */}
+      {[0, 1].map((m) => (
+        <g key={m} transform={m ? 'translate(660,0) scale(-1,1)' : undefined}>
+          <g transform={`rotate(${armLift + armSway} 205 488)`}>
+            <path d={V2_ARM_BLADE} fill={LIMB} stroke={LIMB_D} strokeWidth={2} />
+            <path d={V2_ARM_STRUT} fill={LIMB} stroke={LIMB_D} strokeWidth={2} />
+          </g>
+        </g>
+      ))}
+
+      {/* tulang belakang bawah (ruas merah muda) sampai panggul */}
+      {[
+        { y: 752, h: 50, wt: 38, wb: 52 },
+        { y: 800, h: 52, wt: 52, wb: 66 },
+        { y: 850, h: 56, wt: 66, wb: 80 },
+        { y: 904, h: 42, wt: 80, wb: 90 },
+      ].map((s, i) => (
+        <polygon
+          key={i}
+          points={`${330 - s.wt / 2},${s.y} ${330 + s.wt / 2},${s.y} ${330 + s.wb / 2},${s.y + s.h} ${330 - s.wb / 2},${s.y + s.h}`}
+          fill={VERT}
+          stroke={VERT_D}
+          strokeWidth={2}
+        />
+      ))}
+      <polygon points="275,940 392,940 430,982 392,1024 275,1024 245,982" fill={PELVIS} stroke="#7a6460" strokeWidth={3} />
+      <ellipse cx={330} cy={982} rx={30} ry={18} fill="#8a6f6b" opacity={0.6} />
+
+      {/* tulang belakang di antara rusuk */}
+      {Array.from({ length: 11 }).map((_, i) => (
+        <ellipse key={i} cx={330} cy={470 + i * 27} rx={10} ry={9} fill={BONE} stroke={BONE_D} strokeWidth={1.4} />
+      ))}
+
+      {/* tulang rusuk (naik-turun seperti bernapas) */}
+      <g transform={`translate(0,${breathe * 0.5}) translate(330,600) scale(${1 + breathe * 0.004},1) translate(-330,-600)`}>
+        {ribs}
+        {/* tulang dada */}
+        <rect x={322} y={468} width={16} height={190} rx={7} fill={BONE} stroke={BONE_D} strokeWidth={1.6} />
+        <path d="M330,658 L322,690 L338,690 Z" fill={BONE} stroke={BONE_D} strokeWidth={1.4} />
+        {/* tulang selangka + bahu */}
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            <path d={`M${330 + s * 6},462 Q${330 + s * 70},446 ${330 + s * 122},482`} stroke={BONE} strokeWidth={13} fill="none" strokeLinecap="round" />
+            <path d={`M${330 + s * 6},462 Q${330 + s * 70},446 ${330 + s * 122},482`} stroke={BONE_D} strokeWidth={1.6} fill="none" strokeLinecap="round" opacity={0.8} />
+            <circle cx={330 + s * 124} cy={486} r={16} fill={BONE} stroke={BONE_D} strokeWidth={2} />
+          </g>
+        ))}
+      </g>
+
+      {/* leher + kepala bertengkorak */}
+      <g transform="translate(330,420)">{neck(0)}</g>
+    </g>
+  );
+};
+
+/* =====================================================================
+   RAJA IKAN TODAK  (mengikuti konsep gambar)
+   - manusia ikan biru berparuh panjang (todak), sirip di kepala, punggung, dan ekor
+   - memegang TRISULA di tangan
+   Titik (x, y) = tanah di bawah tengah badan. Default menghadap KIRI (flip untuk menghadap kanan).
+   ===================================================================== */
+export const RajaTodak: React.FC<{
+  x: number;
+  y: number;
+  scale?: number;
+  flip?: boolean; // true = menghadap kanan
+  walk?: boolean;
+  stab?: number; // 0..1 menusukkan trisula ke depan
+  speaking?: boolean; // paruh bergerak
+  seed?: number;
+}> = ({ x, y, scale = 0.7, flip = false, walk = false, stab = 0, speaking = false, seed = 0 }) => {
+  const f = useCurrentFrame();
+  const bob = Math.sin(f * 0.1 + seed) * 3;
+  const wag = Math.sin(f * 0.14 + seed) * 9;
+  const fin = Math.sin(f * 0.08 + seed) * 3;
+  const sw = walk ? Math.sin(f * 0.3 + seed) * 14 : 0;
+  const jaw = speaking ? (Math.sin(f * 0.8) + 1) * 4 : 0;
+  const thrust = -stab * 70; // trisula & lengan maju ke depan (kiri)
+  const BODY = '#62a0e3';
+  const HEAD = '#7bc0f5';
+  const FIN = '#a5dcf2';
+  const LEG = '#5a7be5';
+  const STAFF = '#bfe8f5';
+  const STAFF_D = '#5f8ea8';
+
+  // trisula: tiga mata tombak, gagang, dan bola di ujung bawah
+  const trident = (
+    <g transform={`translate(${thrust},0)`}>
+      <rect x={944} y={395} width={12} height={225} rx={6} fill={STAFF} stroke={STAFF_D} strokeWidth={3} />
+      <circle cx={950} cy={622} r={18} fill={STAFF} stroke={STAFF_D} strokeWidth={3} />
+      {/* mata tombak kiri-kanan melengkung */}
+      {[-1, 1].map((s) => (
+        <g key={s}>
+          <path d={`M950,398 Q${950 + s * 44},398 ${950 + s * 44},362`} stroke={STAFF_D} strokeWidth={13} fill="none" strokeLinecap="round" />
+          <path d={`M950,398 Q${950 + s * 44},398 ${950 + s * 44},362`} stroke={STAFF} strokeWidth={7} fill="none" strokeLinecap="round" />
+          <polygon points={`${950 + s * 44},340 ${950 + s * 44 + 9},366 ${950 + s * 44 - 9},366`} fill={STAFF} stroke={STAFF_D} strokeWidth={3} strokeLinejoin="round" />
+        </g>
+      ))}
+      {/* mata tombak tengah */}
+      <rect x={944} y={360} width={12} height={40} fill={STAFF} stroke={STAFF_D} strokeWidth={3} />
+      <polygon points="950,332 960,364 940,364" fill={STAFF} stroke={STAFF_D} strokeWidth={3} strokeLinejoin="round" />
+      <rect x={932} y={394} width={36} height={10} rx={5} fill={STAFF} stroke={STAFF_D} strokeWidth={3} />
+    </g>
+  );
+
+  return (
+    <g transform={`translate(${x},${y}) scale(${flip ? -scale : scale},${scale}) translate(-1108,-655)`}>
+      <ellipse cx={1108} cy={656} rx={190} ry={16} fill="#000" opacity={0.2} />
+      <g transform={`translate(0,${bob})`}>
+        {/* ekor (bergoyang) */}
+        <g transform={`rotate(${wag} 1166 512)`}>
+          <path d="M1165,500 C1200,468 1235,480 1244,486 C1216,505 1205,540 1213,568 C1190,546 1175,526 1165,500 Z" fill={FIN} />
+        </g>
+        {/* sirip punggung belakang */}
+        <g transform={`rotate(${fin} 1150 352)`}>
+          <polygon points="1150,352 1207,470 1150,470" fill={FIN} />
+        </g>
+        {/* kaki */}
+        <rect x={1052} y={525} width={28} height={130} rx={14} fill={LEG} transform={`rotate(${sw} 1066 530)`} />
+        <rect x={1132} y={525} width={28} height={130} rx={14} fill={LEG} transform={`rotate(${-sw} 1146 530)`} />
+        {/* badan */}
+        <rect x={1045} y={345} width={125} height={200} rx={24} fill={BODY} />
+        {/* sirip dada */}
+        <g transform={`rotate(${-fin} 1050 372)`}>
+          <polygon points="1048,372 988,470 1064,470" fill={FIN} />
+        </g>
+        {/* lengan memegang gagang trisula */}
+        <g transform={`translate(${thrust},0)`}>
+          <path d="M1052,398 Q1010,436 958,456" stroke={BODY} strokeWidth={19} fill="none" strokeLinecap="round" />
+          <circle cx={952} cy={458} r={13} fill={HEAD} />
+        </g>
+        {trident}
+        {/* sirip di kepala */}
+        <path d="M1085,254 C1100,200 1135,162 1158,148 C1162,190 1157,226 1152,260 Z" fill="#9fdcf0" />
+        {/* kepala + paruh panjang (todak) */}
+        <path d="M1040,300 C1040,262 1075,248 1110,252 C1150,256 1165,285 1160,330 C1150,352 1100,360 1060,352 C1048,345 1040,325 1040,300 Z" fill={HEAD} />
+        <path d={`M1050,292 C1000,296 930,300 870,311 C930,322 1000,330 1050,332 Z`} fill={HEAD} />
+        <path d={`M1056,338 C1040,${346 + jaw} 1030,${352 + jaw} 1034,${358 + jaw} C1050,${356 + jaw} 1066,350 1074,342 Z`} fill={HEAD} />
+        {/* mata */}
+        <circle cx={1078} cy={291} r={17} fill="#0a0a0a" />
+        <circle cx={1072} cy={285} r={5} fill="#fff" opacity={0.9} />
+      </g>
+    </g>
+  );
+};
+
+/* =====================================================================
    ALIEN
    ===================================================================== */
 export const Alien: React.FC<{
