@@ -16,6 +16,7 @@ on:
           - SegitigaMisteriusEp4
           - SegitigaMisteriusEp5
           - SegitigaMisteriusEp6
+          - SegitigaMisteriusEp7
           - CastPreview
           - CastPreview2
       output_name:
