@@ -84,7 +84,8 @@ export type Expr =
   | 'malas' // 🙄
   | 'datar' // 😑
   | 'kagum' // 🤩
-  | 'canggung'; // 😅
+  | 'canggung' // 😅
+  | 'murung'; // box hitam menutupi mata, mulut tetap terlihat
 export type Pose = 'stand' | 'sit' | 'floor';
 export type Place = { x: number; y: number; mul?: number; pose?: Pose };
 export type Line = {
@@ -813,6 +814,7 @@ export const Character: React.FC<CharProps> = ({
   const torsoD = `M${-tw},-190 Q${-tw},-202 ${-tw + 12},-202 L${tw - 12},-202 Q${tw},-202 ${tw},-190 L${bw},-118 Q${bw},-106 ${bw - 12},-106 L${-bw + 12},-106 Q${-bw},-106 ${-bw},-118 Z`;
 
   const eye = (s: number) => {
+    if (expr === 'murung') return null; // mata tertutup box hitam
     const cx = s * 15;
     const cy = -248;
     if (expr === 'pusing') {
@@ -878,6 +880,7 @@ export const Character: React.FC<CharProps> = ({
   };
 
   const brow = (s: number) => {
+    if (expr === 'murung') return null;
     const by = -262;
     let io = 0;
     let oo = 0;
@@ -946,6 +949,8 @@ export const Character: React.FC<CharProps> = ({
         return (
           <path d="M-10,-231 Q0,-217 10,-231 Z" fill="#7f1d1d" stroke="#7f1d1d" strokeWidth={2} strokeLinejoin="round" />
         );
+      case 'murung':
+        return <path d="M-9,-221 Q0,-232 9,-221" {...mk} strokeWidth={4.5} />;
       case 'sad':
         return <path d="M-8,-225 Q0,-232 8,-225" {...mk} />;
       case 'cry':
@@ -975,11 +980,13 @@ export const Character: React.FC<CharProps> = ({
   const flatHair = (
     <path d="M-40,-247 A40,40 0 0 1 40,-247 Q36,-268 0,-268 Q-36,-268 -40,-247 Z" fill={c.hair} />
   );
+  // gaya quiff: alas rambut menutupi kulit kepala, jambul menyatu di atasnya, dan diturunkan agar tidak terlihat melayang
+  const qShift = c.oval ? -5 : 4;
   const quiffHair = (
-    <path
-      d="M-40,-247 A40,40 0 0 1 40,-247 Q38,-266 22,-270 Q18,-298 -8,-296 Q-30,-290 -34,-266 Q-40,-258 -40,-247 Z"
-      fill={c.hair}
-    />
+    <g fill={c.hair} transform={`translate(0,${qShift})`}>
+      <path d="M-40,-247 A40,40 0 0 1 40,-247 Q36,-266 18,-269 Q0,-267 -18,-267 Q-34,-263 -40,-247 Z" />
+      <path d="M-36,-266 Q-38,-295 -8,-297 Q22,-298 30,-274 Q10,-275 -12,-271 Q-30,-269 -36,-266 Z" />
+    </g>
   );
   const neatHair = (
     <path
@@ -997,10 +1004,10 @@ export const Character: React.FC<CharProps> = ({
     </g>
   );
   const thickQuiff = (
-    <path
-      d="M-42,-245 A42,42 0 0 1 42,-245 Q40,-262 24,-268 Q24,-306 -10,-304 Q-38,-298 -40,-266 Q-42,-258 -42,-245 Z"
-      fill={c.hair}
-    />
+    <g fill={c.hair} transform={`translate(0,${qShift})`}>
+      <path d="M-42,-245 A42,42 0 0 1 42,-245 Q40,-262 24,-266 Q0,-264 -24,-264 Q-40,-260 -42,-245 Z" />
+      <path d="M-40,-262 Q-42,-300 -10,-304 Q24,-307 28,-270 Q6,-270 -16,-266 Q-32,-264 -40,-262 Z" />
+    </g>
   );
   const rakhaShort = (
     <path
@@ -1127,8 +1134,8 @@ export const Character: React.FC<CharProps> = ({
         return <path d="M-40,-247 A40,40 0 0 1 40,-247 Q38,-264 22,-274 Q0,-280 -22,-274 Q-38,-264 -40,-247 Z" fill={c.hair} />;
       case 'PaEko':
         return <path d="M-38,-262 Q0,-280 38,-262 Z" fill={c.hair} opacity={0.7} />;
-      case 'KaArif':
-        return <path d="M-37,-250 Q-40,-298 -16,-308 Q0,-320 16,-308 Q40,-298 37,-250 Z" fill={c.hair} />;
+      case 'KaArif': // setengah lingkaran, hanya menutupi jenong (dahi atas) di bawah tudung hoodie
+        return <path d="M-32,-266 A32,26 0 0 1 32,-266 Z" fill={c.hair} />;
       default:
         return null;
     }
@@ -1367,7 +1374,7 @@ export const Character: React.FC<CharProps> = ({
             )}
             {[-1, 1].map(eye)}
             {[-1, 1].map(brow)}
-            {c.eyeMask && (
+            {c.eyeMask && expr !== 'murung' && (
               <path
                 fillRule="evenodd"
                 d="M-34,-258 Q0,-266 34,-258 Q36,-246 30,-240 Q15,-236 6,-243 Q0,-246 -6,-243 Q-15,-236 -30,-240 Q-36,-246 -34,-258 Z M-23,-248 a8,6 0 1,0 16,0 a8,6 0 1,0 -16,0 Z M7,-248 a8,6 0 1,0 16,0 a8,6 0 1,0 -16,0 Z"
@@ -1409,10 +1416,10 @@ export const Character: React.FC<CharProps> = ({
             )}
           </g>
 
-          {!c.hoodie && hairFront()}
+          {hairFront()}
           {hj && (
             <path
-              d="M-37,-246 Q-38,-288 0,-288 Q38,-288 37,-246 Q32,-270 0,-270 Q-32,-270 -37,-246 Z"
+              d={`M-37,-246 Q-38,${c.oval ? -297 : -288} 0,${c.oval ? -297 : -288} Q38,${c.oval ? -297 : -288} 37,-246 Q32,-270 0,-270 Q-32,-270 -37,-246 Z`}
               fill={hj.fill}
               stroke={hj.stroke}
               strokeWidth={2}
@@ -1435,7 +1442,7 @@ export const Character: React.FC<CharProps> = ({
             </g>
           )}
 
-          {c.glasses && (
+          {c.glasses && expr !== 'murung' && (
             <g transform={`translate(${look},${-lookUp * 7})`} stroke={c.glasses} strokeWidth={3} fill="rgba(186,230,253,0.25)">
               {c.glassShape === 'sun' ? (
                 <>
@@ -1457,6 +1464,19 @@ export const Character: React.FC<CharProps> = ({
               <line x1={-27} y1={-250} x2={-37} y2={-252} />
               <line x1={27} y1={-250} x2={37} y2={-252} />
             </g>
+          )}
+
+          {/* murung: box hitam menutupi area mata (mulut tetap terlihat) */}
+          {expr === 'murung' && (
+            <rect
+              x={c.oval ? -32 : -Math.floor(Math.sqrt(faceR * faceR - 17 * 17))}
+              y={-262}
+              width={c.oval ? 64 : 2 * Math.floor(Math.sqrt(faceR * faceR - 17 * 17))}
+              height={29}
+              rx={2}
+              fill="#000"
+              opacity={0.9}
+            />
           )}
 
           {/* asap dari telinga saat marah */}
