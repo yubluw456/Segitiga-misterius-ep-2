@@ -1063,7 +1063,7 @@ const L4: Line[] = [
   /* 16 */ mk('Yusuf', 'nih ku lepasin kamu'),
   /* 17 */ act('Yusuf', 155), // Yusuf maju, kedua tangan melepas tali, tali jatuh
   /* 18 */ act('Hirzi', 70), // sedetik setelah tali di tanah, Hirzi memukul Yusuf
-  /* 19 */ mk('Yusuf', 'maksudlu apa?'),
+  /* 19 */ mk('Yusuf', 'maksud lu apa?'),
   /* 20 */ mk('Hirzi', 'aku masi kd percaya'),
   /* 21 */ mk('Hirzi', 'tapi makasi udah lepasin aku'),
   /* 22 */ act('Hirzi', 110), // Hirzi berjalan ke kanan melewati Andre
@@ -1466,7 +1466,7 @@ const L7: Line[] = [
   /* 13 */ { who: 'Ara', text: 'iih balikin aja!', e: { Ara: 'angry', Hafizh: 'happy' } },
   /* 14 */ { who: 'Hafizh', text: 'iyaa araa~', e: { Hafizh: 'blush', Ara: 'angry' } },
   /* 15 */ { who: 'Hafizh', text: '', dur: 120 }, // mengembalikan
-  /* 16 */ { who: 'Hafizh', text: 'pas kamu dapat benda itu, kamu ada ngoming sesuatu ngga', e: { Hafizh: 'curious', Ara: 'happy' } },
+  /* 16 */ { who: 'Hafizh', text: 'pas kamu dapat benda itu, kamu ada ngomong sesuatu ngga', e: { Hafizh: 'curious', Ara: 'happy' } },
   /* 17 */ { who: 'Ara', text: 'ehh', e: { Ara: 'curious', Hafizh: 'curious' } },
   /* 18 */ { who: 'Ara', text: 'rasanya cuman pengen cowo jomblo ajaa', e: { Ara: 'blush', Hafizh: 'curious' } },
   /* 19 */ { who: 'Hafizh', text: 'owhhh', e: { Hafizh: 'curious', Ara: 'blush' } },
@@ -1481,7 +1481,7 @@ const L7: Line[] = [
   /* 28 */ { who: 'Aril', text: 'loh niko, ngapain disini?', e: { Aril: 'curious', Niko: 'sinis' } },
   /* 29 */ { who: 'Niko', text: 'cih.', e: { Niko: 'sinis', Aril: 'curious' } },
   /* 30 */ { who: 'Niko', text: 'aku cuman nonton doang.', e: { Niko: 'neutral', Aril: 'curious' } },
-  /* 31 */ { who: 'Aril', text: 'loh, aku kira kamu juga dan ara', e: { Aril: 'curious', Niko: 'neutral' } },
+  /* 31 */ { who: 'Aril', text: 'loh, aku kira kamu juga fans ara', e: { Aril: 'curious', Niko: 'neutral' } },
   /* 32 */ { who: 'Niko', text: 'cih, bukan seleraku', e: { Niko: 'sinis', Aril: 'curious' } },
   /* 33 */ { who: 'Aril', text: 'lantas..', e: { Aril: 'curious', Niko: 'sinis' } },
   /* 34 */ { who: 'Aril', text: 'Oh no...', e: { Aril: 'shock', Niko: 'sinis' } },
@@ -1916,7 +1916,7 @@ const L9: Line[] = [
   /* 7 */ { who: 'Febri', text: '', dur: 80 }, // Febri melompat & menendang kepala Tung Tung Tung Sahur
   /* 8 */ { who: 'Hafizh', text: 'berapa banyak bantuan mu itu', e: { Hafizh: 'shock', Hirzi: 'worry' } },
   /* 9 */ { who: 'Hirzi', text: 'mana gw tau woi', e: { Hirzi: 'worry', Hafizh: 'shock' } },
-  /* 10 */ { who: 'Hirzi', text: 'mending lu 1 vs 1 saa gue!', e: { Hirzi: 'angry', Hafizh: 'shock' } },
+  /* 10 */ { who: 'Hirzi', text: 'mending lu 1 vs 1 sama gue!', e: { Hirzi: 'angry', Hafizh: 'shock' } },
   /* 11 */ { who: 'Hafizh', text: 'hehehe', e: { Hafizh: 'sinis', Hirzi: 'angry' } },
   /* 12 */ { who: 'Hafizh', text: '', dur: 200 }, // hentakan kaki, lantai retak & melayang, ditendang, dihancurkan Hirzi
   /* 13 */ { who: 'Hirzi', text: 'gini doang mah gw bisa', e: { Hirzi: 'sinis', Hafizh: 'angry' } },
@@ -1967,12 +1967,17 @@ const Scene9: React.FC = () => {
   const rise = eio(prog(t12, 30, 66));
   const kick = t12 >= 80;
   const slabX = kick ? lerp(700, 535, prog(t12, 80, 87)) : 700;
-  const slabY = kick ? GY - 150 : lerp(GY + 40, GY - 150, rise);
+  const slabY = kick ? GY - 230 : lerp(GY + 10, GY - 230, rise);
   const broken = t12 >= 90;
   const shards = Array.from({ length: 9 }).map((_, i) => {
-    const q = prog(t12, 90, 135);
-    const ang = (i / 9) * Math.PI * 2;
-    return { x: 535 + Math.cos(ang) * 150 * q, y: GY - 150 + Math.sin(ang) * 110 * q + 160 * q * q, r: ang * 90 + q * 240, o: 1 - q };
+  const q = prog(t12, 90, 135);
+  const ang = (i / 9) * Math.PI * 2;
+  return {
+    x: 535 + Math.cos(ang) * 150 * q,
+    y: GY - 230 + Math.sin(ang) * 110 * q + 160 * q * q,
+    r: ang * 90 + q * 240,
+    o: 1 - q
+    };
   });
   // ---------- Hirzi & Hafizh ----------
   const hirziPunch = t12 >= 84 && t12 < 110 ? -95 : undefined;
@@ -2101,7 +2106,7 @@ const L10: Line[] = [
   /* 1 */ { who: 'KaArif', text: 'lainan', e: { KaArif: 'neutral' } },
   /* 2 */ { who: 'KaArif', text: 'itu tuh telur Naga Martapura', e: { KaArif: 'neutral' } },
   /* 3 */ { who: 'Hana', text: 'hah..? naga??', e: { Hana: 'shock', Reza: 'shock', Udil: 'shock' } },
-  /* 4 */ { who: 'Udil', text: 'terus tu beapa lagi kit?', e: { Udil: 'curious', Hana: 'curious' } },
+  /* 4 */ { who: 'Udil', text: 'terus tu beapa lagi kita?', e: { Udil: 'curious', Hana: 'curious' } },
   /* 5 */ { who: 'KaArif', text: 'temenin kaka aja', e: { KaArif: 'happy' } },
   /* 6 */ { who: 'Reza', text: 'woilah cik', e: { Reza: 'worry', Hana: 'curious' } },
   /* 7 */ { who: 'KaArif', text: 'soalnya, telur ini mau netas..', e: { KaArif: 'neutral' } },
