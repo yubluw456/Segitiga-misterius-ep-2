@@ -100,6 +100,8 @@ export type Line = {
 };
 
 const SHIFT: Record<Pose, number> = { stand: 0, sit: 55, floor: 98 };
+const movingStep = (frame: number, walking: boolean, running: boolean, seed: number) =>
+  walking || running ? Math.sin(frame * (running ? 0.5 : 0.2) + seed) : 0;
 
 export type Outfit = {
   top?: string;
@@ -187,7 +189,7 @@ export const CHARS: Record<Name, CharDef> = {
   Reza: { skin: '#e9bb98', hair: '#1a1a1a', size: 1.3, girl: false, glasses: '#111827', coat: { color: '#111827', stroke: '#000000', len: 95 }, long: true, sleeve: '#111827' },
   Moreno: { skin: TAN, hair: '#1a1a1a', size: 1.3, girl: false, sw: 1.35, eyeMask: '#7c3aed' },
   Pesepakbola: { skin: '#f1c9a5', hair: '#3b2a20', size: 1.35, girl: false, noTie: true, uniform: { top: '#1d4ed8', bottom: '#1e3a8a', sleeves: 'short', stripes: ['#1d4ed8', '#9f1239'] } },
-  Pejabat: { skin: '#f3c9a8', hair: '#9ca3af', size: 1.4, girl: false, suitTie: '#dc2626', uniform: { top: '#1f2937', bottom: '#1f2937', sleeves: 'long' } },
+  Pejabat: { skin: '#f3c9a8', hair: '#111827', size: 1.3, girl: false, sw: 1.38, armW: 17, oval: true, suitTie: '#b08952', uniform: { top: '#f2e6cf', bottom: '#d8c7a8', sleeves: 'long' } },
   Tentara: { skin: TAN, hair: '#111111', size: 1.4, girl: false, uniform: { top: '#556b2f', bottom: '#4b5a2a', sleeves: 'long' } },
   PakJuju: { skin: '#e8bd98', hair: '#2a2a2a', size: 1.4, girl: false, glasses: '#111827', uniform: { top: '#a9783f', bottom: '#4a3b2c', sleeves: 'short' } },
   Fathan: { skin: '#e6b08c', hair: '#2b2118', size: 1.3, girl: false, noTie: true, shoes: '#dc2626' },
@@ -196,7 +198,7 @@ export const CHARS: Record<Name, CharDef> = {
   Ijah: { skin: '#e6b08c', hair: '#3a2a20', size: 1.25, girl: true, hijab: { fill: '#ffffff', stroke: '#cbd5e1' } },
   Hazky: { skin: '#edd1b0', hair: '#1a1a1a', size: 1.3, girl: false, oval: true, noTie: true },
   PaEko: { skin: '#e6b08c', hair: '#4b5563', size: 1.45, girl: false, sw: 1.6, uniform: { top: '#a9783f', bottom: '#4a3b2c', sleeves: 'short' } },
-  TungTungTungSahur: { skin: '#f1c9a5', hair: '#111111', size: 1.5, girl: false, noTie: true },
+  TungTungTungSahur: { skin: '#9a6338', hair: '#5b351f', size: 1.3, girl: false, noTie: true },
   NagaBiru: { skin: '#3b82f6', hair: '#1e40af', size: 2.2, girl: false, isMonster: true },
   Lucy: { skin: WHITE, hair: '#3a2a20', size: 1.18, girl: true, oval: true, hijab: HIJAB_W },
   Hasan: { skin: '#edd1b0', hair: '#2b2118', size: 1.5, girl: false, noTie: true, boxingGloves: true },
@@ -761,6 +763,31 @@ export const Character: React.FC<CharProps> = ({
     }
   }
 
+  if (name === 'TungTungTungSahur') {
+    const step = movingStep(f, walking, running, seed);
+    return (
+      <g transform={`translate(${x},${y}) rotate(${lean}) scale(${mul})`}>
+        <ellipse cx={0} cy={5} rx={42} ry={9} fill="#000" opacity={0.22} />
+        {/* badan kayu memanjang; kepala menyatu sebagai bagian atas balok */}
+        <path d="M-29,-284 Q-31,-300 -16,-306 L16,-306 Q31,-300 29,-284 L25,-48 Q24,-28 0,-26 Q-24,-28 -25,-48 Z" fill="#a66b3f" stroke="#694126" strokeWidth={4} />
+        <path d="M-22,-276 Q-5,-284 20,-275 L17,-58 Q0,-48 -18,-59 Z" fill="#bd8755" opacity={0.55} />
+        <path d="M-26,-294 Q0,-314 26,-294" fill="none" stroke="#704526" strokeWidth={5} strokeLinecap="round" />
+        {/* serat kayu */}
+        <path d="M-14,-260 Q-4,-230 -13,-198 M13,-250 Q4,-220 12,-190 M-10,-150 Q-1,-130 -9,-100 M12,-110 Q4,-90 11,-62" stroke="#75492c" strokeWidth={3} fill="none" opacity={0.65} />
+        {/* wajah di bagian atas balok */}
+        <ellipse cx={-11} cy={-260} rx={4.5} ry={6} fill="#171717" />
+        <ellipse cx={11} cy={-260} rx={4.5} ry={6} fill="#171717" />
+        <path d="M-7,-242 Q0,-236 7,-242" stroke="#4b2415" strokeWidth={3} fill="none" strokeLinecap="round" />
+        <path d="M0,-253 L0,-244 L5,-244" stroke="#7a4829" strokeWidth={5} fill="none" strokeLinecap="round" />
+        {/* lengan dan kaki kayu */}
+        <g transform={`translate(-30,-190) rotate(${-12 + step * 18})`}><rect x={-8} y={0} width={16} height={76} rx={7} fill="#986039" stroke="#694126" strokeWidth={3}/><path d="M-3,12 L-3,60" stroke="#c18a58" strokeWidth={2}/></g>
+        <g transform={`translate(30,-190) rotate(${12 - step * 18})`}><rect x={-8} y={0} width={16} height={76} rx={7} fill="#986039" stroke="#694126" strokeWidth={3}/><path d="M3,12 L3,60" stroke="#c18a58" strokeWidth={2}/></g>
+        <g transform={`translate(-13,-35) rotate(${-step * 10})`}><rect x={-9} y={0} width={18} height={43} rx={6} fill="#80502f" stroke="#59371f" strokeWidth={3}/></g>
+        <g transform={`translate(13,-35) rotate(${step * 10})`}><rect x={-9} y={0} width={18} height={43} rx={6} fill="#80502f" stroke="#59371f" strokeWidth={3}/></g>
+      </g>
+    );
+  }
+
   const c = leo ? { ...base, hair: '#2563eb' } : base;
   const outfit = outfitProp ?? c.uniform;
   const eyeCol = leo ? '#38bdf8' : '#1f2937';
@@ -1066,8 +1093,14 @@ export const Character: React.FC<CharProps> = ({
       case 'Rizaldy':
         return rakhaShort;
       case 'Reza':
-      case 'Pejabat':
         return flatHair;
+      case 'Pejabat': // peci hitam
+        return (
+          <g>
+            <path d="M-39,-266 Q-40,-288 0,-289 Q40,-288 39,-266 Z" fill="#111827" stroke="#030712" strokeWidth={2} />
+            <path d="M-41,-266 Q0,-259 41,-266" stroke="#374151" strokeWidth={3} fill="none" />
+          </g>
+        );
       case 'Raihan':
         return curlyHair;
       case 'Niko': // spiky ala Naruto
@@ -1264,7 +1297,9 @@ export const Character: React.FC<CharProps> = ({
         <path d={torsoD} fill={topFill} stroke={outfit ? "rgba(0,0,0,0.25)" : "#cbd5e1"} strokeWidth={2} />
         {/* tudung hoodie (Ka Arif) */}
         {c.hoodie && (
-          <path d="M-35,-202 Q-52,-250 -35,-292 Q0,-305 35,-292 Q52,-250 35,-202 Z" fill="#1f2937" stroke="#111827" strokeWidth={2} />
+          <g transform={`translate(0,-245) scale(${1.3 / c.size}) translate(0,245)`}>
+            <path d="M-35,-202 Q-52,-250 -35,-292 Q0,-305 35,-292 Q52,-250 35,-202 Z" fill="#1f2937" stroke="#111827" strokeWidth={2} />
+          </g>
         )}
         {/* topi Ijah */}
         {name === 'Ijah' && (
@@ -1344,7 +1379,8 @@ export const Character: React.FC<CharProps> = ({
         {arm(-1, angL, scL)}
         {arm(1, angR, scR)}
 
-        {/* kepala */}
+        {/* kepala: ukuran dinormalisasi ke ukuran kepala Hessam/Hirzi (size 1.3) */}
+        <g transform={`translate(0,-245) scale(${1.3 / c.size}) translate(0,245)`}>
         <g transform={`rotate(${tilt}, 0, -210) translate(0,${dip})`}>
           {hj && (
             <path
@@ -1359,7 +1395,11 @@ export const Character: React.FC<CharProps> = ({
               <circle key={s} cx={s * 37} cy={-245} r={7} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
             ))}
           {c.oval ? (
-            <ellipse cx={0} cy={-249} rx={35} ry={43} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
+            name === 'Pejabat' ? (
+              <ellipse cx={0} cy={-245} rx={40} ry={35} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
+            ) : (
+              <ellipse cx={0} cy={-249} rx={35} ry={43} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
+            )
           ) : (
             <circle cx={0} cy={-245} r={faceR} fill={c.skin} stroke="#e0b48f" strokeWidth={1.5} />
           )}
@@ -1496,6 +1536,7 @@ export const Character: React.FC<CharProps> = ({
                 );
               }),
             )}
+        </g>
         </g>
       </g>
 
