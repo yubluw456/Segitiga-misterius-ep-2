@@ -393,7 +393,7 @@ const I1 = 330;
 const T1 = lineStarts(L1, I1, 'tight');
 const WALK1 = T1[2] + 45; // Nayla & Lucy mendekati jendela saat Lucy bertanya
 const D1 = WALK1 + 120;
-const HS = 0.86; // ukuran Hasan dikecilkan sedikit
+const HS = 1; // ukuran normal Hasan di semua scene
 const HX0 = 770;
 const HX1 = 950;
 
@@ -595,7 +595,7 @@ const Scene2: React.FC = () => {
             {/* kaki mereka ada di bawah ambang jendela, jadi hanya badan atas yang terlihat (sisanya tertutup dinding) */}
             <Character name="Nayla" x={388} y={385} mul={0.74} lookDir={0} expr="shock" seed={2} />
             <Character name="Lucy" x={512} y={385} mul={0.74} lookDir={0} expr="shock" seed={4} />
-            <Character name="Hasan" x={450} y={392} mul={0.56} lookDir={0} expr="worry" seed={5} />
+            <Character name="Hasan" x={450} y={392} mul={0.76} lookDir={0} expr="worry" seed={5} />
           </g>
           <rect x={320} y={288} width={250} height={14} rx={4} fill="#a8896a" />
           {/* halaman sekolah */}
