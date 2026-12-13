@@ -197,12 +197,12 @@ export const CHARS: Record<Name, CharDef> = {
   Balqis: { skin: '#f0c8a0', hair: '#3a2a20', size: 1.18, girl: true, hijab: { fill: '#fef08a', stroke: '#facc15' }, tote: true },
   Ijah: { skin: '#e6b08c', hair: '#3a2a20', size: 1.25, girl: true, hijab: { fill: '#ffffff', stroke: '#cbd5e1' } },
   Hazky: { skin: '#edd1b0', hair: '#1a1a1a', size: 1.3, girl: false, oval: true, noTie: true },
-  PaEko: { skin: '#e6b08c', hair: '#4b5563', size: 1.45, girl: false, sw: 1.6, uniform: { top: '#a9783f', bottom: '#4a3b2c', sleeves: 'short' } },
-  TungTungTungSahur: { skin: '#9a6338', hair: '#5b351f', size: 1.7, girl: false, noTie: true }, // Petung: badan kayu besar
-  NagaBiru: { skin: '#3b82f6', hair: '#1e40af', size: 2.2, girl: false, isMonster: true },
+  PaEko: { skin: '#e6b08c', hair: '#4b5563', size: 1.4, girl: false, sw: 1.6, uniform: { top: '#a9783f', bottom: '#4a3b2c', sleeves: 'short' } },
+  TungTungTungSahur: { skin: '#9a6338', hair: '#5b351f', size: 1.45, girl: false, noTie: true }, // Petung: badan kayu besar
+  NagaBiru: { skin: '#3b82f6', hair: '#1e40af', size: 2.3, girl: false, isMonster: true },
   Lucy: { skin: WHITE, hair: '#3a2a20', size: 1.18, girl: true, oval: true, hijab: HIJAB_W },
   Hasan: { skin: '#edd1b0', hair: '#2b2118', size: 1.5, girl: false, noTie: true, boxingGloves: true },
-  AlienRobotik: { skin: '#76d3b7', hair: '#38bdf8', size: 1.3, girl: false, isMonster: true },
+  AlienRobotik: { skin: '#76d3b7', hair: '#38bdf8', size: 1.4, girl: false, isMonster: true },
   CR7: { skin: '#f3c9a8', hair: '#151515', size: 1.35, girl: false, noTie: true, uniform: { top: '#facc15', bottom: '#1e3a8a', sleeves: 'short', stripes: ['#facc15', '#3b82f6'] } },
   TRex: { skin: '#ef4444', hair: '#991b1b', size: 2.3, girl: false, isMonster: true },
   KaArif: { skin: '#e6b08c', hair: '#1a1a1a', size: 1.5, girl: false, oval: true, noTie: true, hoodie: true, glasses: '#111827' },
