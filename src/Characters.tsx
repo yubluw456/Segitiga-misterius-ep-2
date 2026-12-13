@@ -198,7 +198,7 @@ export const CHARS: Record<Name, CharDef> = {
   Ijah: { skin: '#e6b08c', hair: '#3a2a20', size: 1.25, girl: true, hijab: { fill: '#ffffff', stroke: '#cbd5e1' } },
   Hazky: { skin: '#edd1b0', hair: '#1a1a1a', size: 1.3, girl: false, oval: true, noTie: true },
   PaEko: { skin: '#e6b08c', hair: '#4b5563', size: 1.45, girl: false, sw: 1.6, uniform: { top: '#a9783f', bottom: '#4a3b2c', sleeves: 'short' } },
-  TungTungTungSahur: { skin: '#9a6338', hair: '#5b351f', size: 1.3, girl: false, noTie: true },
+  TungTungTungSahur: { skin: '#9a6338', hair: '#5b351f', size: 1.7, girl: false, noTie: true }, // Petung: badan kayu besar
   NagaBiru: { skin: '#3b82f6', hair: '#1e40af', size: 2.2, girl: false, isMonster: true },
   Lucy: { skin: WHITE, hair: '#3a2a20', size: 1.18, girl: true, oval: true, hijab: HIJAB_W },
   Hasan: { skin: '#edd1b0', hair: '#2b2118', size: 1.5, girl: false, noTie: true, boxingGloves: true },
@@ -764,26 +764,89 @@ export const Character: React.FC<CharProps> = ({
   }
 
   if (name === 'TungTungTungSahur') {
+    // ===== Petung: badan kayu besar (tinggi & agak lebar), tangan-kaki bergerak seperti manusia, memegang tongkat kayu =====
+    const K = base.size * mul;
+    const run = running;
+    const moving = walking || running;
     const step = movingStep(f, walking, running, seed);
+    const amp = run ? 36 : 24;
+    const bob = moving ? Math.abs(step) * (run ? 10 : 5) : Math.sin(f * 0.06 + seed) * 1.2;
+    const lookX = Math.max(-1, Math.min(1, lookDir)) * 4;
+    const mouthOpen = speaking ? (Math.sin(f * 0.8) + 1) * 0.5 : 0;
+    // lengan kiri-layar (s=-1): positif = keluar. lengan kanan-layar (s=1): negatif = keluar, memegang tongkat.
+    const aL = armL !== undefined ? armL : 8 + step * amp * 0.95;
+    const aR = armR !== undefined ? armR : -30 + (moving ? step * 8 : 0);
+    const WOOD = '#a66b3f';
+    const WOOD_D = '#5e371c';
+    const WOOD_L = '#c58f58';
+    const leg = (s: number) => {
+      const sw = s * step * amp;
+      const lift = moving ? Math.max(0, s * step) * 10 : 0;
+      return (
+        <g transform={`translate(${s * 20},${-118 - lift}) rotate(${sw})`}>
+          <rect x={-15} y={0} width={30} height={112} rx={11} fill="#8f5a33" stroke={WOOD_D} strokeWidth={4} />
+          <path d="M-5,14 L-5,90" stroke="#b07a4a" strokeWidth={3} opacity={0.7} />
+          <rect x={-22} y={100} width={46} height={18} rx={9} fill="#7a4a27" stroke={WOOD_D} strokeWidth={4} />
+        </g>
+      );
+    };
+    const brow = expr === 'angry' ? 1 : expr === 'shock' ? -1 : 0;
+    const eyeR = expr === 'shock' ? 15 : expr === 'sinis' || expr === 'sad' ? 8 : 12;
     return (
-      <g transform={`translate(${x},${y}) rotate(${lean}) scale(${mul})`}>
-        <ellipse cx={0} cy={5} rx={42} ry={9} fill="#000" opacity={0.22} />
-        {/* badan kayu memanjang; kepala menyatu sebagai bagian atas balok */}
-        <path d="M-29,-284 Q-31,-300 -16,-306 L16,-306 Q31,-300 29,-284 L25,-48 Q24,-28 0,-26 Q-24,-28 -25,-48 Z" fill="#a66b3f" stroke="#694126" strokeWidth={4} />
-        <path d="M-22,-276 Q-5,-284 20,-275 L17,-58 Q0,-48 -18,-59 Z" fill="#bd8755" opacity={0.55} />
-        <path d="M-26,-294 Q0,-314 26,-294" fill="none" stroke="#704526" strokeWidth={5} strokeLinecap="round" />
-        {/* serat kayu */}
-        <path d="M-14,-260 Q-4,-230 -13,-198 M13,-250 Q4,-220 12,-190 M-10,-150 Q-1,-130 -9,-100 M12,-110 Q4,-90 11,-62" stroke="#75492c" strokeWidth={3} fill="none" opacity={0.65} />
-        {/* wajah di bagian atas balok */}
-        <ellipse cx={-11} cy={-260} rx={4.5} ry={6} fill="#171717" />
-        <ellipse cx={11} cy={-260} rx={4.5} ry={6} fill="#171717" />
-        <path d="M-7,-242 Q0,-236 7,-242" stroke="#4b2415" strokeWidth={3} fill="none" strokeLinecap="round" />
-        <path d="M0,-253 L0,-244 L5,-244" stroke="#7a4829" strokeWidth={5} fill="none" strokeLinecap="round" />
-        {/* lengan dan kaki kayu */}
-        <g transform={`translate(-30,-190) rotate(${-12 + step * 18})`}><rect x={-8} y={0} width={16} height={76} rx={7} fill="#986039" stroke="#694126" strokeWidth={3}/><path d="M-3,12 L-3,60" stroke="#c18a58" strokeWidth={2}/></g>
-        <g transform={`translate(30,-190) rotate(${12 - step * 18})`}><rect x={-8} y={0} width={16} height={76} rx={7} fill="#986039" stroke="#694126" strokeWidth={3}/><path d="M3,12 L3,60" stroke="#c18a58" strokeWidth={2}/></g>
-        <g transform={`translate(-13,-35) rotate(${-step * 10})`}><rect x={-9} y={0} width={18} height={43} rx={6} fill="#80502f" stroke="#59371f" strokeWidth={3}/></g>
-        <g transform={`translate(13,-35) rotate(${step * 10})`}><rect x={-9} y={0} width={18} height={43} rx={6} fill="#80502f" stroke="#59371f" strokeWidth={3}/></g>
+      <g transform={`translate(${x},${y - bob * K}) rotate(${lean}) scale(${K})`}>
+        <ellipse cx={0} cy={4 + bob * K * 0.5} rx={66} ry={11} fill="#000" opacity={0.24} />
+        {leg(-1)}
+        {leg(1)}
+        {/* badan kayu (kepala menyatu di bagian atas balok) */}
+        <path d="M-46,-292 Q-48,-308 -30,-312 L30,-312 Q48,-308 46,-292 L40,-124 Q38,-104 0,-102 Q-38,-104 -40,-124 Z" fill={WOOD} stroke={WOOD_D} strokeWidth={5} />
+        <path d="M-36,-286 Q-8,-296 34,-284 L28,-132 Q0,-120 -30,-132 Z" fill={WOOD_L} opacity={0.5} />
+        <ellipse cx={0} cy={-310} rx={44} ry={12} fill={WOOD_L} stroke={WOOD_D} strokeWidth={4} />
+        <ellipse cx={0} cy={-310} rx={30} ry={7.5} fill="none" stroke="#8a5a30" strokeWidth={2} />
+        <ellipse cx={0} cy={-310} rx={16} ry={4} fill="none" stroke="#8a5a30" strokeWidth={2} />
+        {/* serat & mata kayu */}
+        <path d="M-26,-210 Q-16,-176 -25,-142 M24,-214 Q14,-180 23,-146 M-4,-190 Q4,-160 -3,-128" stroke="#6f4326" strokeWidth={3} fill="none" opacity={0.65} />
+        <ellipse cx={-22} cy={-164} rx={9} ry={13} fill="#7a4a27" stroke="#5e371c" strokeWidth={2} />
+        <ellipse cx={24} cy={-138} rx={7} ry={10} fill="#7a4a27" stroke="#5e371c" strokeWidth={2} />
+        <path d="M-40,-196 L40,-196 M-39,-150 L39,-150" stroke="#8a5a30" strokeWidth={3} opacity={0.35} />
+        {/* wajah */}
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            <ellipse cx={s * 19} cy={-268} rx={eyeR} ry={eyeR + 2} fill="#fff8e8" stroke="#3a1f0e" strokeWidth={3} />
+            <circle cx={s * 19 + lookX} cy={-267} r={Math.max(4, eyeR * 0.5)} fill="#171717" />
+            <path d={`M${s * 34},${-286 - brow * 3} L${s * 8},${-284 + brow * 9}`} stroke="#3a1f0e" strokeWidth={5} strokeLinecap="round" />
+          </g>
+        ))}
+        <path d="M0,-262 L-6,-243 L6,-243" stroke="#6f4326" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {mouthOpen > 0.05 || expr === 'shock' ? (
+          <ellipse cx={0} cy={-226} rx={13} ry={Math.max(5, mouthOpen * 15 + (expr === 'shock' ? 9 : 0))} fill="#3a120a" stroke="#2a0d07" strokeWidth={3} />
+        ) : (
+          <path d={expr === 'happy' || expr === 'blush' ? 'M-14,-230 Q0,-216 14,-230' : expr === 'angry' || expr === 'sad' ? 'M-14,-222 Q0,-234 14,-222' : 'M-12,-226 L12,-226'} stroke="#3a120a" strokeWidth={5} fill="none" strokeLinecap="round" />
+        )}
+        {/* lengan kiri */}
+        <g transform={`translate(-52,-250) rotate(${aL})`}>
+          <rect x={-12} y={-6} width={24} height={110} rx={11} fill="#986039" stroke={WOOD_D} strokeWidth={4} />
+          <path d="M-4,12 L-4,88" stroke="#c18a58" strokeWidth={3} opacity={0.7} />
+          <circle cx={0} cy={106} r={15} fill="#b9784a" stroke={WOOD_D} strokeWidth={3} />
+        </g>
+        <circle cx={-52} cy={-250} r={15} fill="#986039" stroke={WOOD_D} strokeWidth={4} />
+        {/* lengan kanan memegang tongkat kayu: telapak tepat di gagang */}
+        <circle cx={52} cy={-250} r={15} fill="#986039" stroke={WOOD_D} strokeWidth={4} />
+        <g transform={`translate(52,-250) rotate(${aR})`}>
+          <rect x={-12} y={-6} width={24} height={110} rx={11} fill="#986039" stroke={WOOD_D} strokeWidth={4} />
+          <path d="M4,12 L4,88" stroke="#c18a58" strokeWidth={3} opacity={0.7} />
+          <g transform={`translate(0,106) rotate(${16 - aR})`}>
+            <path d="M-8,24 L8,24 L10,-64 Q19,-88 20,-122 Q18,-166 0,-170 Q-18,-166 -20,-122 Q-19,-88 -10,-64 Z" fill="#c8883a" stroke="#6b3d12" strokeWidth={4} strokeLinejoin="round" />
+            <path d="M-9,-8 L9,-8 M-9,-24 L9,-24 M-9,-40 L9,-40" stroke="#6b3d12" strokeWidth={4} />
+            <path d="M-5,-70 Q-12,-110 -11,-150" stroke="#e8b469" strokeWidth={3} fill="none" opacity={0.7} />
+            <circle cx={-9} cy={-134} r={3.5} fill="#6b3d12" />
+            <circle cx={10} cy={-112} r={3.5} fill="#6b3d12" />
+            <rect x={-9} y={20} width={18} height={9} rx={4} fill="#4a2a10" />
+          </g>
+          {/* jari menggenggam gagang */}
+          <circle cx={0} cy={106} r={16} fill="#b9784a" stroke={WOOD_D} strokeWidth={3} />
+          <path d="M-12,100 Q0,92 12,100" stroke={WOOD_D} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <path d="M-12,110 Q0,118 12,110" stroke={WOOD_D} strokeWidth={3} fill="none" strokeLinecap="round" />
+        </g>
       </g>
     );
   }
@@ -1288,8 +1351,6 @@ export const Character: React.FC<CharProps> = ({
                 <polygon points={`${22 + k * 9},-276 ${30 + k * 9},-276 ${26 + k * 9},-262`} fill="#ef4444" />
               </g>
             ))}
-            <path d="M-72,-252 Q-118,-150 -72,-48" stroke="#7a4a27" strokeWidth={7} fill="none" strokeLinecap="round" />
-            <line x1={-72} y1={-252} x2={-72} y2={-48} stroke="#f3f4f6" strokeWidth={2} />
           </g>
         )}
 
