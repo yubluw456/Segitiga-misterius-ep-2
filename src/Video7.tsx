@@ -1689,8 +1689,7 @@ const Scene7: React.FC = () => {
           {tOn && (
             <g clipPath="url(#tttClip7)">
               <g transform={`translate(0,${tRise})`}>
-                <Character name="TungTungTungSahur" x={TTS_X} y={GY} lookDir={-0.7} expr="neutral" armR={-30} seed={14} />
-                <Bat x={handOf('TungTungTungSahur', TTS_X, GY, 1, -30).x} y={handOf('TungTungTungSahur', TTS_X, GY, 1, -30).y} rot={24} s={1.5} />
+                <Character name="TungTungTungSahur" x={TTS_X} y={GY} lookDir={-0.7} expr="neutral" seed={14} />
               </g>
             </g>
           )}
@@ -2031,8 +2030,7 @@ const Scene9: React.FC = () => {
           <Character name="Hafizh" x={F9.hafizh} y={GY + hafStomp} lookDir={-0.9} expr={hExpr} speaking={speaker === 'Hafizh' && !!line?.text} armR={hafAng} seed={6} />
           {/* Tung Tung Tung Sahur ditendang Febri */}
           <g transform={`translate(${ttsX},${GY - 160}) rotate(${ttsRot}) translate(${-ttsX},${-(GY - 160)}) translate(0,${(150 * -ttsRot) / 84})`}>
-            <Character name="TungTungTungSahur" x={ttsX} y={GY} lookDir={-0.8} expr={hit ? 'shock' : 'neutral'} armR={-30} seed={14} />
-            <Bat x={handOf('TungTungTungSahur', ttsX, GY, 1, -30).x} y={handOf('TungTungTungSahur', ttsX, GY, 1, -30).y} rot={24} s={1.5} />
+            <Character name="TungTungTungSahur" x={ttsX} y={GY} lookDir={-0.8} expr={hit ? 'shock' : 'neutral'} seed={14} />
           </g>
           {/* batu lantai (seperti gunung es) melayang lalu ditendang */}
           {t12 >= 30 && !broken && (
